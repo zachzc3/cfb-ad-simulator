@@ -1,0 +1,60 @@
+import type { School } from '../types/game';
+
+export const STARTER_SCHOOLS: School[] = [
+  {
+    id: 'cascadia-state',
+    name: 'Cascadia State',
+    mascot: 'Timberwolves',
+    location: 'Bend, OR',
+    primaryColor: '#1b4332',
+    secondaryColor: '#d4a373',
+    prestige: 68,
+    conference: {
+      id: 'pac-horizon',
+      name: 'Pacific Horizon Conference',
+      shortName: 'PHC',
+      tier: 'mid-major',
+      annualMediaPayout: 14_500_000,
+    },
+    headCoach: {
+      name: 'Marcus Delaney',
+      age: 44,
+      archetype: 'Recruiter',
+      overall: 74,
+      annualSalary: 3_200_000,
+      contractYearsRemaining: 3,
+      buyout: 6_400_000,
+      hotSeat: 28,
+    },
+    financials: {
+      cashOnHand: 18_500_000,
+      annualBudget: 62_000_000,
+      revenueProjected: 65_400_000,
+      expensesProjected: 61_200_000,
+      nilCollectivePool: 6_500_000,
+      revenueShareCap: 18_000_000,
+      debtService: 3_800_000,
+    },
+    facilities: {
+      stadiumName: 'Evergreen Field',
+      stadiumCapacity: 42_500,
+      stadiumGrade: 72,
+      trainingFacilityGrade: 78,
+      academicCenterGrade: 81,
+      lockerRoomGrade: 70,
+    },
+    stakeholders: {
+      boardConfidence: 76,
+      boosterSupport: 69,
+      fanMorale: 74,
+      mediaReputation: 64,
+      complianceStanding: 92,
+    },
+    record: {
+      wins: 0,
+      losses: 0,
+      confWins: 0,
+      confLosses: 0,
+    },
+  },
+];
