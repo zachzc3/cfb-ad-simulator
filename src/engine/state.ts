@@ -1,40 +1,206 @@
-import type { GameState, InboxMessage, SeasonPhase } from '../types/game';
+import { EVENT_TEMPLATES } from '../data/events';
 import { STARTER_SCHOOLS } from '../data/schools';
+import type {
+  DecisionEffect,
+  GameState,
+  InboxMessage,
+  ScheduledGame,
+  School,
+  SeasonPhase,
+  SeasonSummary,
+} from '../types/game';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
-function createInitialInbox(year: number): InboxMessage[] {
-  return [
-    {
-      id: 'welcome-board',
-      from: 'Dr. Elena Morales',
-      role: 'University President',
-      subject: 'Welcome to the Athletic Director Chair',
-      body: 'The Board of Regents expects financial stability, clean compliance, and a football program competing for conference titles. Send us your strategic priorities before fall camp.',
-      week: 1,
-      year,
-      category: 'finance',
-      urgent: true,
-      read: false,
-    },
-    {
-      id: 'booster-nil',
-      from: 'Harlan Vance',
-      role: 'Lead Booster, Summit Club',
-      subject: 'NIL Collective Competitiveness',
-      body: 'Our donors are willing to step up for the right plan, but they want to see momentum in recruiting and a serious commitment to keeping our starting roster intact.',
-      week: 1,
-      year,
-      category: 'booster',
-      urgent: false,
-      read: false,
-    },
-  ];
+const NON_CONF_OPPONENTS = [
+  { name: 'Appalachian Valley', mascot: 'Mountaineers', ratingDelta: -16 },
+  { name: 'Coastal Pines', mascot: 'Ospreys', ratingDelta: -10 },
+  { name: 'Redwood State', mascot: 'Stags', ratingDelta: -4 },
+  { name: 'Metro Polytechnic', mascot: 'Engineers', ratingDelta: 6 },
+  { name: 'Heartland A&M', mascot: 'Wranglers', ratingDelta: 10 },
+  { name: 'Ironworks U', mascot: 'Hammers', ratingDelta: -2 },
+];
+
+const CONF_OPPONENTS: Record<string, Array<{ name: string; mascot: string; baseRating: number; rivalry?: boolean }>> = {
+  'pac-horizon': [
+    { name: 'Willamette State', mascot: 'Loggers', baseRating: 70, rivalry: true },
+    { name: 'Sierra Valley', mascot: 'Condors', baseRating: 66 },
+    { name: 'Puget Sound Tech', mascot: 'Mariners', baseRating: 72 },
+    { name: 'Desert Mesa', mascot: 'Scorpions', baseRating: 63 },
+    { name: 'Columbia Basin', mascot: 'Rapids', baseRating: 68 },
+    { name: 'Palouse State', mascot: 'Falcons', baseRating: 74 },
+    { name: 'Red Rock U', mascot: 'Canyons', baseRating: 61 },
+    { name: 'Bayshore State', mascot: 'Pelicans', baseRating: 65 },
+  ],
+  'great-lakes': [
+    { name: 'Wolverine State', mascot: 'Badgers', baseRating: 89, rivalry: true },
+    { name: 'Allegheny U', mascot: 'Ironmen', baseRating: 84 },
+    { name: 'Prairie Tech', mascot: 'Cornhuskers', baseRating: 78 },
+    { name: 'Northstar State', mascot: 'Lakers', baseRating: 81 },
+    { name: 'Heartland State', mascot: 'Stallions', baseRating: 76 },
+    { name: 'Erie Valley', mascot: 'Sentinels', baseRating: 74 },
+    { name: 'Keystone A&M', mascot: 'Nittany', baseRating: 86 },
+    { name: 'Lakefront U', mascot: 'Wildcats', baseRating: 79 },
+  ],
+  'southern-crown': [
+    { name: 'Delta State', mascot: 'Gators', baseRating: 83, rivalry: true },
+    { name: 'Peachtree U', mascot: 'Bulldogs', baseRating: 88 },
+    { name: 'Cypress A&M', mascot: 'Tigers', baseRating: 85 },
+    { name: 'Bluegrass State', mascot: 'Thoroughbreds', baseRating: 75 },
+    { name: 'Riverbend U', mascot: 'Commodores', baseRating: 72 },
+    { name: 'Piedmont Tech', mascot: 'Rebels', baseRating: 80 },
+    { name: 'Lowcountry State', mascot: 'Gamecocks', baseRating: 77 },
+    { name: 'Smoky Mountain', mascot: 'Vols', baseRating: 84 },
+  ],
+  'frontier-west': [
+    { name: 'Bighorn State', mascot: 'Rams', baseRating: 58, rivalry: true },
+    { name: 'Timberline U', mascot: 'Elk', baseRating: 53 },
+    { name: 'Badlands Tech', mascot: 'Outlaws', baseRating: 49 },
+    { name: 'Wasatch State', mascot: 'Pioneers', baseRating: 62 },
+    { name: 'Cimarron A&M', mascot: 'Mustangs', baseRating: 56 },
+    { name: 'Glacier Valley', mascot: 'Grizzlies', baseRating: 54 },
+    { name: 'High Desert', mascot: 'Coyotes', baseRating: 50 },
+    { name: 'Silver Spur', mascot: 'Broncos', baseRating: 60 },
+  ],
+};
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, Math.round(value)));
 }
 
-export function createInitialGameState(): GameState {
-  const school = structuredClone(STARTER_SCHOOLS[0]);
+export function computeTeamRating(school: School): number {
+  const nilFactor = Math.min(18, school.financials.nilCollectivePool / 1_200_000);
+  const facilityAvg =
+    (school.facilities.stadiumGrade +
+      school.facilities.trainingFacilityGrade +
+      school.facilities.lockerRoomGrade) /
+    3;
+  const rating =
+    school.headCoach.overall * 0.42 +
+    school.prestige * 0.25 +
+    facilityAvg * 0.18 +
+    nilFactor * 0.9;
+  return clamp(rating, 40, 99);
+}
+
+export function calculateWinProbability(
+  school: School,
+  opponentRating: number,
+  isHome: boolean
+): number {
+  const teamRating = computeTeamRating(school);
+  const homeBonus = isHome ? 4 : -2;
+  const diff = teamRating + homeBonus - opponentRating;
+  const prob = 50 + diff * 2.7;
+  return clamp(prob, 5, 95);
+}
+
+export function generateSchedule(school: School): ScheduledGame[] {
+  const teamBase = computeTeamRating(school);
+  const nonConf = [...NON_CONF_OPPONENTS]
+    .sort(() => Math.random() - 0.5)
+    .slice(0, 4)
+    .map((opp, idx) => {
+      const oppRating = clamp(teamBase + opp.ratingDelta + (Math.random() * 6 - 3), 38, 95);
+      const isHome = idx % 2 === 0;
+      return {
+        week: idx + 1,
+        opponentName: opp.name,
+        opponentMascot: opp.mascot,
+        opponentRating: oppRating,
+        isConference: false,
+        isHome,
+        isRivalry: false,
+        played: false,
+        winProbability: calculateWinProbability(school, oppRating, isHome),
+      };
+    });
+
+  const confPool = CONF_OPPONENTS[school.conference.id] ?? CONF_OPPONENTS['pac-horizon'];
+  const confGames = confPool.map((opp, idx) => {
+    const oppRating = clamp(opp.baseRating + (Math.random() * 6 - 3), 42, 96);
+    const isHome = idx % 2 === 1;
+    return {
+      week: idx + 5,
+      opponentName: opp.name,
+      opponentMascot: opp.mascot,
+      opponentRating: oppRating,
+      isConference: true,
+      isHome,
+      isRivalry: Boolean(opp.rivalry),
+      played: false,
+      winProbability: calculateWinProbability(school, oppRating, isHome),
+    };
+  });
+
+  // Put rivalry game at Week 12
+  const rivalryIdx = confGames.findIndex((g) => g.isRivalry);
+  if (rivalryIdx !== -1 && rivalryIdx !== confGames.length - 1) {
+    const last = confGames[confGames.length - 1];
+    confGames[confGames.length - 1] = confGames[rivalryIdx];
+    confGames[rivalryIdx] = last;
+  }
+
+  return [...nonConf, ...confGames].map((g, idx) => ({ ...g, week: idx + 1 }));
+}
+
+function createEventMessage(
+  year: number,
+  week: number,
+  phase: SeasonPhase,
+  seenEventIds: string[]
+): InboxMessage | null {
+  const eligible = EVENT_TEMPLATES.filter(
+    (evt) => evt.phases.includes(phase) && !seenEventIds.includes(evt.id)
+  );
+  const pool =
+    eligible.length > 0 ? eligible : EVENT_TEMPLATES.filter((evt) => evt.phases.includes(phase));
+  if (pool.length === 0) return null;
+
+  const picked = pool[Math.floor(Math.random() * pool.length)];
+  return {
+    id: `${picked.id}-${year}-${phase}-${week}-${Math.floor(Math.random() * 1000)}`,
+    eventTemplateId: picked.id,
+    from: picked.from,
+    role: picked.role,
+    subject: picked.subject,
+    body: picked.body,
+    week,
+    year,
+    category: picked.category,
+    urgent: picked.urgent,
+    read: false,
+    choices: picked.choices,
+  };
+}
+
+function createInitialInbox(school: School, year: number): InboxMessage[] {
+  const firstEvent = createEventMessage(year, 1, 'offseason', []);
+  const welcome: InboxMessage = {
+    id: `welcome-board-${year}`,
+    from: 'Dr. Elena Morales',
+    role: 'University President',
+    subject: `Welcome to ${school.name}`,
+    body: `The Board expects at least ${school.expectationWins} wins this season while keeping our budget healthy and compliance spotless. Check your Schedule tab to preview the slate and resolve Inbox decisions as the calendar moves forward.`,
+    week: 1,
+    year,
+    category: 'finance',
+    urgent: false,
+    read: false,
+  };
+
+  return firstEvent ? [firstEvent, welcome] : [welcome];
+}
+
+export function createInitialGameState(schoolId?: string): GameState {
+  const template =
+    STARTER_SCHOOLS.find((s) => s.id === schoolId) ?? STARTER_SCHOOLS[0];
+  const school = structuredClone(template);
   const year = 2026;
+  const inbox = createInitialInbox(school, year);
+  const seenEventIds = inbox
+    .map((m) => m.eventTemplateId)
+    .filter((id): id is string => Boolean(id));
 
   return {
     version: SAVE_VERSION,
@@ -45,9 +211,15 @@ export function createInitialGameState(): GameState {
       phase: 'offseason',
     },
     school,
-    inbox: createInitialInbox(year),
-    log: [`${year} Offseason, Week 1: Took over as Athletic Director of ${school.name}.`],
+    schedule: generateSchedule(school),
+    history: [],
+    inbox,
+    seenEventIds,
+    log: [
+      `${year} Offseason, Wk 1: Named Athletic Director of ${school.name} (${school.archetype}).`,
+    ],
     activeTab: 'dashboard',
+    showNewCareer: false,
   };
 }
 
@@ -64,15 +236,132 @@ export function formatPhase(phase: SeasonPhase): string {
   return PHASE_LABELS[phase];
 }
 
+export function applyDecisionEffects(school: School, effects: DecisionEffect): School {
+  const next = structuredClone(school);
+
+  if (effects.cashOnHand) next.financials.cashOnHand += effects.cashOnHand;
+  if (effects.nilCollectivePool) {
+    next.financials.nilCollectivePool = Math.max(
+      0,
+      next.financials.nilCollectivePool + effects.nilCollectivePool
+    );
+  }
+  if (effects.prestige) next.prestige = clamp(next.prestige + effects.prestige, 20, 99);
+  if (effects.boardConfidence) {
+    next.stakeholders.boardConfidence = clamp(
+      next.stakeholders.boardConfidence + effects.boardConfidence,
+      0,
+      100
+    );
+  }
+  if (effects.boosterSupport) {
+    next.stakeholders.boosterSupport = clamp(
+      next.stakeholders.boosterSupport + effects.boosterSupport,
+      0,
+      100
+    );
+  }
+  if (effects.fanMorale) {
+    next.stakeholders.fanMorale = clamp(next.stakeholders.fanMorale + effects.fanMorale, 0, 100);
+  }
+  if (effects.mediaReputation) {
+    next.stakeholders.mediaReputation = clamp(
+      next.stakeholders.mediaReputation + effects.mediaReputation,
+      0,
+      100
+    );
+  }
+  if (effects.complianceStanding) {
+    next.stakeholders.complianceStanding = clamp(
+      next.stakeholders.complianceStanding + effects.complianceStanding,
+      0,
+      100
+    );
+  }
+  if (effects.coachHotSeat) {
+    next.headCoach.hotSeat = clamp(next.headCoach.hotSeat + effects.coachHotSeat, 0, 100);
+  }
+  if (effects.coachOverall) {
+    next.headCoach.overall = clamp(next.headCoach.overall + effects.coachOverall, 45, 99);
+  }
+  if (effects.stadiumGrade) {
+    next.facilities.stadiumGrade = clamp(
+      next.facilities.stadiumGrade + effects.stadiumGrade,
+      20,
+      100
+    );
+  }
+  if (effects.trainingFacilityGrade) {
+    next.facilities.trainingFacilityGrade = clamp(
+      next.facilities.trainingFacilityGrade + effects.trainingFacilityGrade,
+      20,
+      100
+    );
+  }
+  if (effects.annualSalary) {
+    next.headCoach.annualSalary = Math.max(500_000, next.headCoach.annualSalary + effects.annualSalary);
+    next.headCoach.buyout = Math.round(next.headCoach.annualSalary * Math.max(1, next.headCoach.contractYearsRemaining) * 0.7);
+  }
+
+  return next;
+}
+
+export function resolveInboxChoice(
+  state: GameState,
+  messageId: string,
+  choiceId: string
+): GameState {
+  const msg = state.inbox.find((m) => m.id === messageId);
+  if (!msg || !msg.choices || msg.resolvedChoiceId) return state;
+
+  const choice = msg.choices.find((c) => c.id === choiceId);
+  if (!choice) return state;
+  if (choice.minCash && state.school.financials.cashOnHand < choice.minCash) return state;
+
+  const nextSchool = applyDecisionEffects(state.school, choice.effects);
+  const nextInbox = state.inbox.map((m) =>
+    m.id === messageId
+      ? { ...m, read: true, urgent: false, resolvedChoiceId: choiceId, resolvedOutcome: choice.outcomeText }
+      : m
+  );
+
+  // Refresh win probabilities for unplayed games after rating changes
+  const nextSchedule = state.schedule.map((game) =>
+    game.played
+      ? game
+      : {
+          ...game,
+          winProbability: calculateWinProbability(nextSchool, game.opponentRating, game.isHome),
+        }
+  );
+
+  const entry = `${state.clock.year} ${formatPhase(state.clock.phase)}, Wk ${state.clock.week}: Decision — "${msg.subject}" → ${choice.label}.`;
+
+  return {
+    ...state,
+    school: nextSchool,
+    schedule: nextSchedule,
+    inbox: nextInbox,
+    log: [entry, ...state.log].slice(0, 60),
+  };
+}
+
+export function markMessageRead(state: GameState, messageId: string): GameState {
+  return {
+    ...state,
+    inbox: state.inbox.map((m) => (m.id === messageId ? { ...m, read: true } : m)),
+  };
+}
+
 function getNextClock(state: GameState): GameState['clock'] {
   const { year, week, phase } = state.clock;
   const maxWeeks: Record<SeasonPhase, number> = {
-    offseason: 4,
-    spring: 4,
-    preseason: 4,
+    offseason: 2,
+    spring: 2,
+    preseason: 2,
     'regular-season': 12,
-    postseason: 4,
-    'coaching-carousel': 4,
+    postseason: 2,
+    'coaching-carousel': 2,
   };
   const order: SeasonPhase[] = [
     'offseason',
@@ -93,14 +382,159 @@ function getNextClock(state: GameState): GameState['clock'] {
   return { year: nextYear, week: 1, phase: nextPhase };
 }
 
+function simulateScore(won: boolean, teamRating: number, oppRating: number): [number, number] {
+  const diff = teamRating - oppRating;
+  const baseWinner = clamp(24 + Math.max(0, diff * 0.35) + Math.random() * 18, 17, 52);
+  const margin = clamp(3 + Math.random() * (won ? 17 : 14), 1, 31);
+  const loserScore = Math.max(3, baseWinner - margin);
+  return won ? [baseWinner, loserScore] : [loserScore, baseWinner];
+}
+
 export function advanceWeek(state: GameState): GameState {
   const nextClock = getNextClock(state);
-  const entry = `${nextClock.year} ${formatPhase(nextClock.phase)}, Week ${nextClock.week}: Advanced calendar.`;
+  let nextSchool = structuredClone(state.school);
+  let nextSchedule = [...state.schedule];
+  let nextHistory = [...state.history];
+  const newLogs: string[] = [];
+  let nextInbox = [...state.inbox];
+  let nextSeen = [...state.seenEventIds];
+
+  // If currently in regular season, simulate this week's game before moving clock
+  if (state.clock.phase === 'regular-season') {
+    const gameIdx = nextSchedule.findIndex((g) => g.week === state.clock.week && !g.played);
+    if (gameIdx !== -1) {
+      const game = nextSchedule[gameIdx];
+      const winProb = calculateWinProbability(nextSchool, game.opponentRating, game.isHome);
+      const won = Math.random() * 100 < winProb;
+      const [teamScore, opponentScore] = simulateScore(
+        won,
+        computeTeamRating(nextSchool),
+        game.opponentRating
+      );
+
+      nextSchedule[gameIdx] = {
+        ...game,
+        played: true,
+        winProbability: winProb,
+        teamScore,
+        opponentScore,
+        result: won ? 'W' : 'L',
+      };
+
+      if (won) {
+        nextSchool.record.wins += 1;
+        if (game.isConference) nextSchool.record.confWins += 1;
+        nextSchool.stakeholders.fanMorale = clamp(nextSchool.stakeholders.fanMorale + (game.isRivalry ? 8 : 4), 0, 100);
+        nextSchool.stakeholders.boosterSupport = clamp(nextSchool.stakeholders.boosterSupport + (game.isRivalry ? 5 : 2), 0, 100);
+        nextSchool.stakeholders.mediaReputation = clamp(nextSchool.stakeholders.mediaReputation + 2, 0, 100);
+        nextSchool.headCoach.hotSeat = clamp(nextSchool.headCoach.hotSeat - (game.isRivalry ? 10 : 4), 0, 100);
+      } else {
+        nextSchool.record.losses += 1;
+        if (game.isConference) nextSchool.record.confLosses += 1;
+        nextSchool.stakeholders.fanMorale = clamp(nextSchool.stakeholders.fanMorale - (game.isRivalry ? 9 : 4), 0, 100);
+        nextSchool.stakeholders.boosterSupport = clamp(nextSchool.stakeholders.boosterSupport - (game.isRivalry ? 6 : 3), 0, 100);
+        nextSchool.headCoach.hotSeat = clamp(nextSchool.headCoach.hotSeat + (game.isRivalry ? 11 : 5), 0, 100);
+      }
+
+      const venue = game.isHome ? 'vs' : '@';
+      const rivalTag = game.isRivalry ? ' [RIVALRY]' : '';
+      newLogs.push(
+        `${state.clock.year} Wk ${game.week}${rivalTag}: ${won ? 'WIN' : 'LOSS'} ${teamScore}-${opponentScore} ${venue} ${game.opponentName}`
+      );
+    }
+  }
+
+  // Entering postseason: evaluate expectations & add season summary
+  if (state.clock.phase === 'regular-season' && nextClock.phase === 'postseason') {
+    const { wins, losses, confWins, confLosses } = nextSchool.record;
+    const diff = wins - nextSchool.expectationWins;
+    const netCash = nextSchool.financials.revenueProjected - nextSchool.financials.expensesProjected;
+
+    nextSchool.financials.cashOnHand += netCash;
+    nextSchool.stakeholders.boardConfidence = clamp(
+      nextSchool.stakeholders.boardConfidence + diff * 5,
+      0,
+      100
+    );
+    nextSchool.prestige = clamp(nextSchool.prestige + Math.sign(diff) * Math.min(3, Math.abs(diff)), 20, 99);
+
+    const summary: SeasonSummary = {
+      year: state.clock.year,
+      wins,
+      losses,
+      confWins,
+      confLosses,
+      expectationWins: nextSchool.expectationWins,
+      bowlEligible: wins >= 6,
+      coachName: nextSchool.headCoach.name,
+      netCashChange: netCash,
+    };
+    nextHistory = [summary, ...nextHistory];
+
+    const recap: InboxMessage = {
+      id: `season-recap-${state.clock.year}`,
+      from: 'Dr. Elena Morales',
+      role: 'University President',
+      subject: `${state.clock.year} Season Review: ${wins}-${losses}`,
+      body:
+        diff >= 0
+          ? `Strong finish! Going ${wins}-${losses} (${confWins}-${confLosses} ${nextSchool.conference.shortName}) met or beat the Board's ${nextSchool.expectationWins}-win target. Annual operating net added ${formatCurrency(netCash)} to reserves.`
+          : `We finished ${wins}-${losses} (${confWins}-${confLosses} ${nextSchool.conference.shortName}), short of our ${nextSchool.expectationWins}-win expectation. Donors and the Board will expect a response this offseason.`,
+      week: nextClock.week,
+      year: nextClock.year,
+      category: 'finance',
+      urgent: diff <= -2,
+      read: false,
+    };
+    nextInbox = [recap, ...nextInbox];
+    newLogs.push(
+      `${state.clock.year} Regular Season Complete: ${wins}-${losses} (Target: ${nextSchool.expectationWins} wins).`
+    );
+  }
+
+  // Rolling over to a brand new year in Offseason
+  if (state.clock.phase === 'coaching-carousel' && nextClock.phase === 'offseason') {
+    nextSchool.record = { wins: 0, losses: 0, confWins: 0, confLosses: 0 };
+    nextSchool.headCoach.age += 1;
+    nextSchool.headCoach.contractYearsRemaining = Math.max(
+      0,
+      nextSchool.headCoach.contractYearsRemaining - 1
+    );
+    nextSchool.headCoach.buyout = Math.round(
+      nextSchool.headCoach.annualSalary * Math.max(0.5, nextSchool.headCoach.contractYearsRemaining) * 0.7
+    );
+    nextSchedule = generateSchedule(nextSchool);
+    nextSeen = [];
+    newLogs.push(`${nextClock.year} Season Open: New 12-game schedule released.`);
+  }
+
+  // Spawn an AD decision event on phase transitions or occasionally during regular season
+  const phaseChanged = nextClock.phase !== state.clock.phase;
+  const shouldSpawnEvent =
+    phaseChanged ||
+    (nextClock.phase === 'regular-season' && (nextClock.week === 4 || nextClock.week === 8));
+
+  if (shouldSpawnEvent) {
+    const evt = createEventMessage(nextClock.year, nextClock.week, nextClock.phase, nextSeen);
+    if (evt) {
+      nextInbox = [evt, ...nextInbox];
+      if (evt.eventTemplateId) nextSeen.push(evt.eventTemplateId);
+    }
+  }
+
+  if (newLogs.length === 0) {
+    newLogs.push(`${nextClock.year} ${formatPhase(nextClock.phase)}, Wk ${nextClock.week}: Calendar advanced.`);
+  }
 
   return {
     ...state,
     clock: nextClock,
-    log: [entry, ...state.log].slice(0, 50),
+    school: nextSchool,
+    schedule: nextSchedule,
+    history: nextHistory,
+    inbox: nextInbox,
+    seenEventIds: nextSeen,
+    log: [...newLogs, ...state.log].slice(0, 60),
   };
 }
 

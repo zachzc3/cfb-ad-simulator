@@ -64,11 +64,20 @@ export interface Stakeholders {
   complianceStanding: number; // 0-100
 }
 
+export type SchoolArchetypeTag =
+  | 'Blueblood'
+  | 'Fallen Giant'
+  | 'Rising Mid-Major'
+  | 'Scrappy Underdog';
+
 export interface School {
   id: string;
   name: string;
   mascot: string;
   location: string;
+  archetype: SchoolArchetypeTag;
+  tagline: string;
+  expectationWins: number;
   primaryColor: string;
   secondaryColor: string;
   prestige: number; // 1-100
@@ -85,8 +94,34 @@ export interface School {
   };
 }
 
+export interface DecisionEffect {
+  cashOnHand?: number;
+  nilCollectivePool?: number;
+  prestige?: number;
+  boardConfidence?: number;
+  boosterSupport?: number;
+  fanMorale?: number;
+  mediaReputation?: number;
+  complianceStanding?: number;
+  coachHotSeat?: number;
+  coachOverall?: number;
+  stadiumGrade?: number;
+  trainingFacilityGrade?: number;
+  annualSalary?: number;
+}
+
+export interface DecisionChoice {
+  id: string;
+  label: string;
+  description: string;
+  outcomeText: string;
+  effects: DecisionEffect;
+  minCash?: number;
+}
+
 export interface InboxMessage {
   id: string;
+  eventTemplateId?: string;
   from: string;
   role: string;
   subject: string;
@@ -96,6 +131,36 @@ export interface InboxMessage {
   category: 'booster' | 'coach' | 'nil' | 'compliance' | 'media' | 'conference' | 'finance';
   urgent: boolean;
   read: boolean;
+  choices?: DecisionChoice[];
+  resolvedChoiceId?: string;
+  resolvedOutcome?: string;
+}
+
+export interface ScheduledGame {
+  week: number; // 1-12 during regular season
+  opponentName: string;
+  opponentMascot: string;
+  opponentRating: number; // 1-100
+  isConference: boolean;
+  isHome: boolean;
+  isRivalry: boolean;
+  played: boolean;
+  teamScore?: number;
+  opponentScore?: number;
+  result?: 'W' | 'L';
+  winProbability?: number; // 0-100 snapshot
+}
+
+export interface SeasonSummary {
+  year: number;
+  wins: number;
+  losses: number;
+  confWins: number;
+  confLosses: number;
+  expectationWins: number;
+  bowlEligible: boolean;
+  coachName: string;
+  netCashChange: number;
 }
 
 export interface GameClock {
@@ -109,7 +174,11 @@ export interface GameState {
   adName: string;
   clock: GameClock;
   school: School;
+  schedule: ScheduledGame[];
+  history: SeasonSummary[];
   inbox: InboxMessage[];
+  seenEventIds: string[];
   log: string[];
   activeTab: OfficeTab;
+  showNewCareer: boolean;
 }

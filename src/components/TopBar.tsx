@@ -1,4 +1,4 @@
-import { ChevronRight, RotateCcw } from 'lucide-react';
+import { ChevronRight, RefreshCw } from 'lucide-react';
 import { formatPhase } from '../engine/state';
 import type { GameClock, School } from '../types/game';
 
@@ -6,16 +6,19 @@ interface TopBarProps {
   school: School;
   clock: GameClock;
   onAdvanceWeek: () => void;
-  onReset: () => void;
+  onNewCareer: () => void;
 }
 
-export function TopBar({ school, clock, onAdvanceWeek, onReset }: TopBarProps) {
+export function TopBar({ school, clock, onAdvanceWeek, onNewCareer }: TopBarProps) {
   const initials = school.name
     .split(' ')
     .map((word) => word[0])
     .join('')
     .slice(0, 2)
     .toUpperCase();
+
+  const advanceLabel =
+    clock.phase === 'regular-season' ? `Sim Week ${clock.week}` : 'Advance Week';
 
   return (
     <header className="topbar">
@@ -42,13 +45,13 @@ export function TopBar({ school, clock, onAdvanceWeek, onReset }: TopBarProps) {
           <span>Week {clock.week}</span>
         </div>
 
-        <button type="button" className="btn-ghost" onClick={onReset} title="Reset save">
-          <RotateCcw size={14} />
-          Reset
+        <button type="button" className="btn-ghost" onClick={onNewCareer} title="Start a new career">
+          <RefreshCw size={14} />
+          New Career
         </button>
 
         <button type="button" className="btn-primary" onClick={onAdvanceWeek}>
-          Advance Week
+          {advanceLabel}
           <ChevronRight size={15} />
         </button>
       </div>

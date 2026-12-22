@@ -1,29 +1,45 @@
-import { DollarSign, Shield, Trophy, Users } from 'lucide-react';
-import { formatCurrency } from '../engine/state';
-import type { GameState } from '../types/game';
+import { ArrowRight, DollarSign, Shield, Trophy, Users } from 'lucide-react';
+import { computeTeamRating, formatCurrency } from '../engine/state';
+import type { GameState, OfficeTab } from '../types/game';
 
 interface DashboardViewProps {
   state: GameState;
+  onNavigate: (tab: OfficeTab) => void;
 }
 
-export function DashboardView({ state }: DashboardViewProps) {
-  const { school, inbox, log } = state;
+export function DashboardView({ state, onNavigate }: DashboardViewProps) {
+  const { school, inbox, log, schedule, clock } = state;
   const netProjection = school.financials.revenueProjected - school.financials.expensesProjected;
+  const pendingDecisions = inbox.filter((m) => m.choices && !m.resolvedChoiceId).length;
+  const nextGame = schedule.find((g) => !g.played);
+  const lastGame = [...schedule].reverse().find((g) => g.played);
+  const teamRating = computeTeamRating(school);
 
   const meters = [
     { label: 'Board Confidence', value: school.stakeholders.boardConfidence },
     { label: 'Booster Support', value: school.stakeholders.boosterSupport },
     { label: 'Fan Morale', value: school.stakeholders.fanMorale },
     { label: 'Compliance Standing', value: school.stakeholders.complianceStanding },
+    { label: 'Coach Hot Seat', value: school.headCoach.hotSeat, invert: true },
   ];
 
   return (
     <div>
-      <div className="page-header">
-        <h1 className="page-title">Executive Dashboard</h1>
-        <p className="page-subtitle">
-          Snapshot of {school.name} athletics, finances, and stakeholder pressure.
-        </p>
+      <div className="page-header page-header-row">
+        <div>
+          <h1 className="page-title">Executive Dashboard</h1>
+          <p className="page-subtitle">
+            {school.archetype} &middot; Team Rating <strong>{teamRating}</strong> &middot; Board Target:{' '}
+            <strong>{school.expectationWins} wins</strong>
+          </p>
+        </div>
+
+        {pendingDecisions > 0 && (
+          <button type="button" className="btn-primary" onClick={() => onNavigate('inbox')}>
+            {pendingDecisions} Decision{pendingDecisions === 1 ? '' : 's'} Pending
+            <ArrowRight size={14} />
+          </button>
+        )}
       </div>
 
       <div className="kpi-grid">
@@ -59,22 +75,21 @@ export function DashboardView({ state }: DashboardViewProps) {
             {school.headCoach.name}
           </div>
           <div className="kpi-hint">
-            {school.headCoach.archetype} &middot; {school.headCoach.contractYearsRemaining} yrs left
+            OVR {school.headCoach.overall} &middot; {school.headCoach.contractYearsRemaining} yrs left
             &middot; Buyout {formatCurrency(school.headCoach.buyout)}
           </div>
         </div>
 
         <div className="card">
           <div className="kpi-label">
-            <span>Record</span>
+            <span>{clock.year} Record</span>
             <Shield size={15} />
           </div>
           <div className="kpi-value">
             {school.record.wins}-{school.record.losses}
           </div>
           <div className="kpi-hint">
-            Conference: {school.record.confWins}-{school.record.confLosses} (
-            {school.conference.shortName})
+            Conf: {school.record.confWins}-{school.record.confLosses} ({school.conference.shortName})
           </div>
         </div>
       </div>
@@ -82,14 +97,65 @@ export function DashboardView({ state }: DashboardViewProps) {
       <div className="two-col">
         <div className="card">
           <div className="card-title">
+            <span>Season Matchups</span>
+            <button type="button" className="link-btn" onClick={() => onNavigate('schedule')}>
+              Full Schedule
+            </button>
+          </div>
+          <div className="matchup-strip">
+            <div className="matchup-box">
+              <div className="matchup-label">Last Game</div>
+              {lastGame ? (
+                <>
+                  <div className="matchup-main">
+                    <span className={`result-pill ${lastGame.result === 'W' ? 'win' : 'loss'}`}>
+                      {lastGame.result} {lastGame.teamScore}-{lastGame.opponentScore}
+                    </span>
+                    <span>
+                      {lastGame.isHome ? 'vs' : '@'} {lastGame.opponentName}
+                    </span>
+                  </div>
+                  <div className="kpi-hint">Week {lastGame.week}</div>
+                </>
+              ) : (
+                <div className="kpi-hint">No games played yet this season.</div>
+              )}
+            </div>
+
+            <div className="matchup-box">
+              <div className="matchup-label">Next Up</div>
+              {nextGame ? (
+                <>
+                  <div className="matchup-main">
+                    <strong>
+                      {nextGame.isHome ? 'vs' : '@'} {nextGame.opponentName}
+                    </strong>
+                  </div>
+                  <div className="kpi-hint">
+                    Week {nextGame.week} &middot; OVR {nextGame.opponentRating} &middot;{' '}
+                    {nextGame.winProbability ?? 50}% win chance
+                  </div>
+                </>
+              ) : (
+                <div className="kpi-hint">Regular season complete.</div>
+              )}
+            </div>
+          </div>
+
+          <div className="card-title" style={{ marginTop: 20 }}>
             <span>Priority Inbox</span>
-            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              {inbox.filter((m) => !m.read).length} unread
-            </span>
+            <button type="button" className="link-btn" onClick={() => onNavigate('inbox')}>
+              Open Inbox
+            </button>
           </div>
           <div className="inbox-list">
-            {inbox.map((msg) => (
-              <div key={msg.id} className={`inbox-item${msg.urgent ? ' urgent' : ''}`}>
+            {inbox.slice(0, 3).map((msg) => (
+              <div
+                key={msg.id}
+                className={`inbox-item${msg.urgent && !msg.resolvedChoiceId ? ' urgent' : ''}`}
+                style={{ cursor: 'pointer' }}
+                onClick={() => onNavigate('inbox')}
+              >
                 <div className="inbox-meta">
                   <span>
                     {msg.from} &middot; {msg.role}
@@ -99,7 +165,9 @@ export function DashboardView({ state }: DashboardViewProps) {
                   </span>
                 </div>
                 <div className="inbox-subject">{msg.subject}</div>
-                <div className="inbox-body">{msg.body}</div>
+                <div className="inbox-body">
+                  {msg.resolvedOutcome ?? msg.body}
+                </div>
               </div>
             ))}
           </div>
@@ -108,35 +176,40 @@ export function DashboardView({ state }: DashboardViewProps) {
         <div className="card">
           <div className="card-title">Stakeholder Pulse</div>
           <div className="meter-list">
-            {meters.map((m) => (
-              <div key={m.label}>
-                <div className="meter-row-head">
-                  <span>{m.label}</span>
-                  <strong>{m.value}%</strong>
+            {meters.map((m) => {
+              const color = m.invert
+                ? m.value >= 70
+                  ? 'var(--danger)'
+                  : m.value >= 45
+                    ? 'var(--warning)'
+                    : 'var(--accent)'
+                : m.value >= 75
+                  ? 'var(--accent)'
+                  : m.value >= 50
+                    ? 'var(--warning)'
+                    : 'var(--danger)';
+              return (
+                <div key={m.label}>
+                  <div className="meter-row-head">
+                    <span>{m.label}</span>
+                    <strong>{m.value}%</strong>
+                  </div>
+                  <div className="meter-track">
+                    <div
+                      className="meter-fill"
+                      style={{ width: `${m.value}%`, background: color }}
+                    />
+                  </div>
                 </div>
-                <div className="meter-track">
-                  <div
-                    className="meter-fill"
-                    style={{
-                      width: `${m.value}%`,
-                      background:
-                        m.value >= 75
-                          ? 'var(--accent)'
-                          : m.value >= 50
-                            ? 'var(--warning)'
-                            : 'var(--danger)',
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="card-title" style={{ marginTop: 22, marginBottom: 4 }}>
             Activity Log
           </div>
           <ul className="log-list">
-            {log.slice(0, 6).map((entry, idx) => (
+            {log.slice(0, 7).map((entry, idx) => (
               <li key={`${entry}-${idx}`} className="log-item">
                 {entry}
               </li>

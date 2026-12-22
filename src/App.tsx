@@ -1,25 +1,24 @@
 import { useEffect, useState } from 'react';
 import { DashboardView } from './components/DashboardView';
+import { InboxView } from './components/InboxView';
+import { NewCareerView } from './components/NewCareerView';
 import { PlaceholderView } from './components/PlaceholderView';
+import { ScheduleView } from './components/ScheduleView';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
-import { advanceWeek, createInitialGameState } from './engine/state';
+import {
+  advanceWeek,
+  createInitialGameState,
+  markMessageRead,
+  resolveInboxChoice,
+} from './engine/state';
 import { clearSave, loadGame, saveGame } from './engine/storage';
 import type { GameState, OfficeTab } from './types/game';
 
 const OFFICE_STUBS: Record<
-  Exclude<OfficeTab, 'dashboard'>,
+  Exclude<OfficeTab, 'dashboard' | 'inbox' | 'schedule'>,
   { title: string; description: string; plannedSystems: string[] }
 > = {
-  inbox: {
-    title: 'Inbox & Decisions',
-    description: 'Messages from the President, boosters, coaches, agents, and compliance.',
-    plannedSystems: [
-      'Decision cards with branching consequences',
-      'Urgent crisis alerts and deadlines',
-      'Read/archive filtering and message history',
-    ],
-  },
   finances: {
     title: 'Budget & Finance',
     description: 'Manage athletic department revenue, expenses, debt service, and reserves.',
@@ -45,15 +44,6 @@ const OFFICE_STUBS: Record<
       'Roster tier allocation and portal retention budgets',
       'Donor-backed NIL collective campaigns',
       'Competitive market tracking vs. conference rivals',
-    ],
-  },
-  schedule: {
-    title: 'Scheduling',
-    description: 'Build non-conference slates, neutral-site games, and rivalry matchups.',
-    plannedSystems: [
-      'Home-and-home negotiations and buy-game payouts',
-      'Strength-of-schedule vs. bowl eligibility tradeoffs',
-      'Season calendar and game-day result simulation',
     ],
   },
   facilities: {
@@ -95,7 +85,11 @@ const OFFICE_STUBS: Record<
 };
 
 export function App() {
-  const [state, setState] = useState<GameState>(() => loadGame() ?? createInitialGameState());
+  const [state, setState] = useState<GameState>(() => {
+    const saved = loadGame();
+    if (saved) return saved;
+    return { ...createInitialGameState(), showNewCareer: true };
+  });
 
   useEffect(() => {
     saveGame(state);
@@ -109,12 +103,20 @@ export function App() {
     setState((prev) => advanceWeek(prev));
   };
 
-  const handleReset = () => {
-    clearSave();
-    setState(createInitialGameState());
+  const handleResolveChoice = (messageId: string, choiceId: string) => {
+    setState((prev) => resolveInboxChoice(prev, messageId, choiceId));
   };
 
-  const unreadCount = state.inbox.filter((m) => !m.read).length;
+  const handleMarkRead = (messageId: string) => {
+    setState((prev) => markMessageRead(prev, messageId));
+  };
+
+  const handleStartCareer = (schoolId: string) => {
+    clearSave();
+    setState(createInitialGameState(schoolId));
+  };
+
+  const unreadCount = state.inbox.filter((m) => !m.read || (m.choices && !m.resolvedChoiceId)).length;
 
   return (
     <div className="app-shell">
@@ -123,15 +125,34 @@ export function App() {
         school={state.school}
         clock={state.clock}
         onAdvanceWeek={handleAdvanceWeek}
-        onReset={handleReset}
+        onNewCareer={() => setState((prev) => ({ ...prev, showNewCareer: true }))}
       />
       <main className="main-content">
-        {state.activeTab === 'dashboard' ? (
-          <DashboardView state={state} />
-        ) : (
-          <PlaceholderView {...OFFICE_STUBS[state.activeTab]} />
+        {state.activeTab === 'dashboard' && (
+          <DashboardView state={state} onNavigate={handleSelectTab} />
         )}
+        {state.activeTab === 'inbox' && (
+          <InboxView
+            inbox={state.inbox}
+            cashOnHand={state.school.financials.cashOnHand}
+            onResolveChoice={handleResolveChoice}
+            onMarkRead={handleMarkRead}
+          />
+        )}
+        {state.activeTab === 'schedule' && <ScheduleView state={state} />}
+        {state.activeTab !== 'dashboard' &&
+          state.activeTab !== 'inbox' &&
+          state.activeTab !== 'schedule' && (
+            <PlaceholderView {...OFFICE_STUBS[state.activeTab]} />
+          )}
       </main>
+
+      {state.showNewCareer && (
+        <NewCareerView
+          onSelectSchool={handleStartCareer}
+          onClose={() => setState((prev) => ({ ...prev, showNewCareer: false }))}
+        />
+      )}
     </div>
   );
 }
