@@ -1,4 +1,5 @@
 import { EVENT_TEMPLATES } from '../data/events';
+import type { CoachCandidate, FacilityProject } from '../data/operations';
 import { STARTER_SCHOOLS } from '../data/schools';
 import type {
   DecisionEffect,
@@ -548,4 +549,169 @@ export function formatCurrency(amount: number): string {
     return `${sign}$${(abs / 1_000).toFixed(0)}K`;
   }
   return `${sign}$${abs.toLocaleString()}`;
+}
+
+function refreshScheduleProbabilities(
+  school: School,
+  schedule: ScheduledGame[]
+): ScheduledGame[] {
+  return schedule.map((game) =>
+    game.played
+      ? game
+      : {
+          ...game,
+          winProbability: calculateWinProbability(school, game.opponentRating, game.isHome),
+        }
+  );
+}
+
+export function extendHeadCoach(
+  state: GameState,
+  yearsAdded: number,
+  raiseAmount: number
+): GameState {
+  const nextSchool = structuredClone(state.school);
+  const coach = nextSchool.headCoach;
+  coach.contractYearsRemaining += yearsAdded;
+  coach.annualSalary += raiseAmount;
+  coach.buyout = Math.round(coach.annualSalary * Math.max(1, coach.contractYearsRemaining) * 0.7);
+  coach.hotSeat = clamp(coach.hotSeat - 15, 0, 100);
+  nextSchool.financials.expensesProjected += raiseAmount;
+  nextSchool.stakeholders.fanMorale = clamp(nextSchool.stakeholders.fanMorale + 4, 0, 100);
+
+  const entry = `${state.clock.year} ${formatPhase(state.clock.phase)}, Wk ${state.clock.week}: Extended ${coach.name} (+${yearsAdded} yrs, ${formatCurrency(coach.annualSalary)}/yr).`;
+  return {
+    ...state,
+    school: nextSchool,
+    log: [entry, ...state.log].slice(0, 60),
+  };
+}
+
+export function hireHeadCoach(state: GameState, candidate: CoachCandidate): GameState {
+  const buyoutCost = state.school.headCoach.buyout;
+  if (state.school.financials.cashOnHand < buyoutCost) return state;
+
+  const oldCoach = state.school.headCoach;
+  const nextSchool = structuredClone(state.school);
+  nextSchool.financials.cashOnHand -= buyoutCost;
+  nextSchool.financials.expensesProjected += candidate.annualSalary - oldCoach.annualSalary;
+  nextSchool.headCoach = {
+    name: candidate.name,
+    age: candidate.age,
+    archetype: candidate.archetype,
+    overall: candidate.overall,
+    annualSalary: candidate.annualSalary,
+    contractYearsRemaining: candidate.yearsRequested,
+    buyout: Math.round(candidate.annualSalary * candidate.yearsRequested * 0.7),
+    hotSeat: 10,
+  };
+  nextSchool.stakeholders.boosterSupport = clamp(
+    nextSchool.stakeholders.boosterSupport + (candidate.overall >= oldCoach.overall ? 6 : -4),
+    0,
+    100
+  );
+  nextSchool.stakeholders.fanMorale = clamp(
+    nextSchool.stakeholders.fanMorale + (candidate.overall >= oldCoach.overall ? 8 : -5),
+    0,
+    100
+  );
+  nextSchool.stakeholders.boardConfidence = clamp(
+    nextSchool.stakeholders.boardConfidence + (buyoutCost > 12_000_000 ? -6 : 2),
+    0,
+    100
+  );
+
+  const entry = `${state.clock.year} ${formatPhase(state.clock.phase)}, Wk ${state.clock.week}: Bought out ${oldCoach.name} (${formatCurrency(buyoutCost)}) and hired ${candidate.name} (${candidate.archetype}, OVR ${candidate.overall}).`;
+  return {
+    ...state,
+    school: nextSchool,
+    schedule: refreshScheduleProbabilities(nextSchool, state.schedule),
+    log: [entry, ...state.log].slice(0, 60),
+  };
+}
+
+export function allocateCashToNil(state: GameState, amount: number): GameState {
+  if (amount <= 0 || state.school.financials.cashOnHand < amount) return state;
+  const nextSchool = structuredClone(state.school);
+  nextSchool.financials.cashOnHand -= amount;
+  nextSchool.financials.nilCollectivePool += amount;
+  nextSchool.stakeholders.fanMorale = clamp(nextSchool.stakeholders.fanMorale + 2, 0, 100);
+  nextSchool.stakeholders.boosterSupport = clamp(nextSchool.stakeholders.boosterSupport + 3, 0, 100);
+
+  const entry = `${state.clock.year} ${formatPhase(state.clock.phase)}, Wk ${state.clock.week}: Allocated ${formatCurrency(amount)} from cash reserves to NIL Collective.`;
+  return {
+    ...state,
+    school: nextSchool,
+    schedule: refreshScheduleProbabilities(nextSchool, state.schedule),
+    log: [entry, ...state.log].slice(0, 60),
+  };
+}
+
+export function adjustOperatingBudget(
+  state: GameState,
+  deltaExpenses: number,
+  target: 'nil' | 'compliance'
+): GameState {
+  const nextSchool = structuredClone(state.school);
+  if (target === 'nil') {
+    if (nextSchool.financials.revenueShareCap + deltaExpenses < 5_000_000) return state;
+    nextSchool.financials.revenueShareCap += deltaExpenses;
+    nextSchool.financials.expensesProjected += deltaExpenses;
+    if (deltaExpenses > 0) {
+      nextSchool.financials.nilCollectivePool += Math.round(deltaExpenses * 0.5);
+    }
+  } else {
+    nextSchool.financials.expensesProjected += deltaExpenses;
+    nextSchool.stakeholders.complianceStanding = clamp(
+      nextSchool.stakeholders.complianceStanding + (deltaExpenses > 0 ? 5 : -5),
+      0,
+      100
+    );
+  }
+  const entry = `${state.clock.year} ${formatPhase(state.clock.phase)}, Wk ${state.clock.week}: Adjusted ${target === 'nil' ? 'Revenue Share Cap' : 'Compliance Staffing'} by ${deltaExpenses > 0 ? '+' : ''}${formatCurrency(deltaExpenses)}/yr.`;
+  return {
+    ...state,
+    school: nextSchool,
+    schedule: refreshScheduleProbabilities(nextSchool, state.schedule),
+    log: [entry, ...state.log].slice(0, 60),
+  };
+}
+
+export function upgradeFacility(state: GameState, project: FacilityProject): GameState {
+  if (state.school.financials.cashOnHand < project.cost) return state;
+  if (state.school.facilities[project.key] >= 100) return state;
+
+  const nextSchool = structuredClone(state.school);
+  nextSchool.financials.cashOnHand -= project.cost;
+  nextSchool.facilities[project.key] = clamp(
+    nextSchool.facilities[project.key] + project.boost,
+    20,
+    100
+  );
+  if (project.capacityBoost) nextSchool.facilities.stadiumCapacity += project.capacityBoost;
+  if (project.revenueBoost) nextSchool.financials.revenueProjected += project.revenueBoost;
+  if (project.prestigeBoost) {
+    nextSchool.prestige = clamp(nextSchool.prestige + project.prestigeBoost, 20, 99);
+  }
+  nextSchool.stakeholders.fanMorale = clamp(nextSchool.stakeholders.fanMorale + 5, 0, 100);
+  if (project.key === 'academicCenterGrade') {
+    nextSchool.stakeholders.boardConfidence = clamp(
+      nextSchool.stakeholders.boardConfidence + 6,
+      0,
+      100
+    );
+    nextSchool.stakeholders.complianceStanding = clamp(
+      nextSchool.stakeholders.complianceStanding + 4,
+      0,
+      100
+    );
+  }
+
+  const entry = `${state.clock.year} ${formatPhase(state.clock.phase)}, Wk ${state.clock.week}: Completed ${project.label} (${formatCurrency(project.cost)}).`;
+  return {
+    ...state,
+    school: nextSchool,
+    schedule: refreshScheduleProbabilities(nextSchool, state.schedule),
+    log: [entry, ...state.log].slice(0, 60),
+  };
 }

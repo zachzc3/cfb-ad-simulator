@@ -1,60 +1,33 @@
 import { useEffect, useState } from 'react';
+import { CoachingView } from './components/CoachingView';
 import { DashboardView } from './components/DashboardView';
+import { FacilitiesView } from './components/FacilitiesView';
+import { FinancesView } from './components/FinancesView';
 import { InboxView } from './components/InboxView';
 import { NewCareerView } from './components/NewCareerView';
 import { PlaceholderView } from './components/PlaceholderView';
 import { ScheduleView } from './components/ScheduleView';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
+import type { CoachCandidate, FacilityProject } from './data/operations';
 import {
+  adjustOperatingBudget,
   advanceWeek,
+  allocateCashToNil,
   createInitialGameState,
+  extendHeadCoach,
+  hireHeadCoach,
   markMessageRead,
   resolveInboxChoice,
+  upgradeFacility,
 } from './engine/state';
 import { clearSave, loadGame, saveGame } from './engine/storage';
 import type { GameState, OfficeTab } from './types/game';
 
 const OFFICE_STUBS: Record<
-  Exclude<OfficeTab, 'dashboard' | 'inbox' | 'schedule'>,
+  'conference' | 'boosters' | 'compliance',
   { title: string; description: string; plannedSystems: string[] }
 > = {
-  finances: {
-    title: 'Budget & Finance',
-    description: 'Manage athletic department revenue, expenses, debt service, and reserves.',
-    plannedSystems: [
-      'Media rights, ticket sales, sponsorships, and bowl payouts',
-      'Annual department budget allocation sliders',
-      'Multi-year cash flow projections and bond financing',
-    ],
-  },
-  coaching: {
-    title: 'Coaching Staff',
-    description: 'Hire, extend, evaluate, and fire your head coach and coordinators.',
-    plannedSystems: [
-      'Coaching carousel with candidate interviews and agents',
-      'Buyout negotiations and contract incentives',
-      'Hot seat tracking tied to expectations and booster pressure',
-    ],
-  },
-  nil: {
-    title: 'NIL & Revenue Sharing',
-    description: 'Balance direct revenue sharing, collective fundraising, and roster retention.',
-    plannedSystems: [
-      'Roster tier allocation and portal retention budgets',
-      'Donor-backed NIL collective campaigns',
-      'Competitive market tracking vs. conference rivals',
-    ],
-  },
-  facilities: {
-    title: 'Facilities & Stadium',
-    description: 'Upgrade your stadium, training complex, locker rooms, and academic center.',
-    plannedSystems: [
-      'Capital projects with multi-season build timelines',
-      'Premium seating and attendance revenue boosts',
-      'Recruiting grade impact from modern amenities',
-    ],
-  },
   conference: {
     title: 'Conference & Realignment',
     description: 'Track media deals, conference prestige, expansion rumors, and invite odds.',
@@ -111,12 +84,34 @@ export function App() {
     setState((prev) => markMessageRead(prev, messageId));
   };
 
+  const handleExtendCoach = (yearsAdded: number, raiseAmount: number) => {
+    setState((prev) => extendHeadCoach(prev, yearsAdded, raiseAmount));
+  };
+
+  const handleHireCoach = (candidate: CoachCandidate) => {
+    setState((prev) => hireHeadCoach(prev, candidate));
+  };
+
+  const handleAllocateNil = (amount: number) => {
+    setState((prev) => allocateCashToNil(prev, amount));
+  };
+
+  const handleAdjustBudget = (deltaExpenses: number, target: 'nil' | 'compliance') => {
+    setState((prev) => adjustOperatingBudget(prev, deltaExpenses, target));
+  };
+
+  const handleUpgradeFacility = (project: FacilityProject) => {
+    setState((prev) => upgradeFacility(prev, project));
+  };
+
   const handleStartCareer = (schoolId: string) => {
     clearSave();
     setState(createInitialGameState(schoolId));
   };
 
-  const unreadCount = state.inbox.filter((m) => !m.read || (m.choices && !m.resolvedChoiceId)).length;
+  const unreadCount = state.inbox.filter(
+    (m) => !m.read || (m.choices && !m.resolvedChoiceId)
+  ).length;
 
   return (
     <div className="app-shell">
@@ -140,11 +135,29 @@ export function App() {
           />
         )}
         {state.activeTab === 'schedule' && <ScheduleView state={state} />}
-        {state.activeTab !== 'dashboard' &&
-          state.activeTab !== 'inbox' &&
-          state.activeTab !== 'schedule' && (
-            <PlaceholderView {...OFFICE_STUBS[state.activeTab]} />
-          )}
+        {state.activeTab === 'coaching' && (
+          <CoachingView
+            state={state}
+            onExtendCoach={handleExtendCoach}
+            onHireCoach={handleHireCoach}
+          />
+        )}
+        {(state.activeTab === 'finances' || state.activeTab === 'nil') && (
+          <FinancesView
+            mode={state.activeTab}
+            state={state}
+            onAllocateNil={handleAllocateNil}
+            onAdjustBudget={handleAdjustBudget}
+          />
+        )}
+        {state.activeTab === 'facilities' && (
+          <FacilitiesView state={state} onUpgradeFacility={handleUpgradeFacility} />
+        )}
+        {(state.activeTab === 'conference' ||
+          state.activeTab === 'boosters' ||
+          state.activeTab === 'compliance') && (
+          <PlaceholderView {...OFFICE_STUBS[state.activeTab]} />
+        )}
       </main>
 
       {state.showNewCareer && (

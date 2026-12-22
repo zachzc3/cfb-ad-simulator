@@ -879,3 +879,46 @@ button {
 .school-stats strong {
   font-size: 13px;
 }
+
+/* Phase 3: Coaching Carousel, Budget/NIL, and Facilities */
+.chip-danger {
+  background: rgba(229, 83, 75, 0.16);
+  color: #ff7b72;
+}
+
+.coach-current-grid {
+  display: grid;
+  grid-template-columns: 1.1fr 1.4fr auto;
+  gap: 16px;
+  align-items: center;
+}
+
+@media (max-width: 900px) {
+  .coach-current-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.action-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.budget-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  flex-wrap: wrap;
+}
+
+.btn-primary:disabled,
+.btn-ghost:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
