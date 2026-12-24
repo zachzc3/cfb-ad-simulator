@@ -1,5 +1,6 @@
 import { ArrowRight, DollarSign, Shield, Trophy, Users } from 'lucide-react';
 import { computeTeamRating, formatCurrency, isPendingDecision } from '../engine/state';
+import { projectBudget } from '../engine/economy';
 import type { GameState, OfficeTab } from '../types/game';
 
 interface DashboardViewProps {
@@ -9,7 +10,7 @@ interface DashboardViewProps {
 
 export function DashboardView({ state, onNavigate }: DashboardViewProps) {
   const { school, inbox, log, schedule, clock } = state;
-  const netProjection = school.financials.revenueProjected - school.financials.expensesProjected;
+  const netProjection = projectBudget(state).net;
   const pendingDecisions = inbox.filter(isPendingDecision).length;
   const priorityInbox = [...inbox]
     .sort((a, b) => Number(isPendingDecision(b)) - Number(isPendingDecision(a)))

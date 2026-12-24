@@ -5,6 +5,13 @@ import {
   canAdjustBudget,
   formatCurrency,
 } from '../engine/state';
+import {
+  CAMPUS_SHARE,
+  COST_GROWTH,
+  NIL_SPEND_RATE,
+  projectBudget,
+  projectNil,
+} from '../engine/economy';
 import type { GameState } from '../types/game';
 
 interface FinancesViewProps {
@@ -21,7 +28,10 @@ export function FinancesView({
   onAdjustBudget,
 }: FinancesViewProps) {
   const { financials, conference, stakeholders } = state.school;
-  const netProjection = financials.revenueProjected - financials.expensesProjected;
+  const budget = projectBudget(state);
+  const nil = projectNil(state.school);
+  const netProjection = budget.net;
+  const signed = (amount: number) => `${amount >= 0 ? '+' : ''}${formatCurrency(amount)}`;
 
   const isNilFocus = mode === 'nil';
   const budgetLocked = state.clock.phase === 'regular-season';
@@ -63,8 +73,8 @@ export function FinancesView({
             {formatCurrency(netProjection)}
           </div>
           <div className="kpi-hint">
-            Rev {formatCurrency(financials.revenueProjected)} vs Exp{' '}
-            {formatCurrency(financials.expensesProjected)}
+            Rev {formatCurrency(budget.revenue)} vs Exp{' '}
+            {formatCurrency(budget.expenses)}
           </div>
         </div>
 
@@ -74,7 +84,7 @@ export function FinancesView({
             <Trophy size={15} />
           </div>
           <div className="kpi-value">{formatCurrency(financials.nilCollectivePool)}</div>
-          <div className="kpi-hint">Boosts team rating &amp; win probability</div>
+          <div className="kpi-hint">{formatCurrency(nil.nextPool)} after this season&rsquo;s payout</div>
         </div>
 
         <div className="card">
@@ -84,6 +94,80 @@ export function FinancesView({
           </div>
           <div className="kpi-value">{formatCurrency(conference.annualMediaPayout)}</div>
           <div className="kpi-hint">Annual conference distribution</div>
+        </div>
+      </div>
+
+      <div className="two-col" style={{ marginBottom: 16 }}>
+        <div className="card">
+          <div className="card-title">Projected Budget</div>
+          <dl className="ledger">
+            <div>
+              <dt>Tickets ({budget.attendance}% attendance)</dt>
+              <dd>{formatCurrency(budget.tickets)}</dd>
+            </div>
+            <div>
+              <dt>Donations ({stakeholders.boosterSupport}% booster support)</dt>
+              <dd>{formatCurrency(budget.donations)}</dd>
+            </div>
+            <div>
+              <dt>Licensing ({budget.projectedWins.toFixed(1)} projected wins)</dt>
+              <dd>{formatCurrency(budget.licensing)}</dd>
+            </div>
+            <div>
+              <dt>Conference media deal</dt>
+              <dd>{formatCurrency(budget.media)}</dd>
+            </div>
+            <div className="ledger-total">
+              <dt>Revenue</dt>
+              <dd>{formatCurrency(budget.revenue)}</dd>
+            </div>
+            <div>
+              <dt>Expenses</dt>
+              <dd>{formatCurrency(-budget.expenses)}</dd>
+            </div>
+            {budget.campusShare > 0 && (
+              <div>
+                <dt>University&rsquo;s share of surplus ({Math.round(CAMPUS_SHARE * 100)}%)</dt>
+                <dd>{formatCurrency(-budget.campusShare)}</dd>
+              </div>
+            )}
+            <div className="ledger-total">
+              <dt>Added to cash</dt>
+              <dd>{signed(budget.net)}</dd>
+            </div>
+          </dl>
+          <p className="kpi-hint">
+            Winning and fan morale fill seats. Costs rise {Math.round(COST_GROWTH * 100)}% a year,
+            faster than revenue. Ending a year in the red hurts Board confidence.
+          </p>
+        </div>
+
+        <div className="card">
+          <div className="card-title">NIL Pool at Season&rsquo;s End</div>
+          <dl className="ledger">
+            <div>
+              <dt>Pool today</dt>
+              <dd>{formatCurrency(financials.nilCollectivePool)}</dd>
+            </div>
+            <div>
+              <dt>Paid to players ({Math.round(NIL_SPEND_RATE * 100)}%)</dt>
+              <dd>{formatCurrency(-nil.spent)}</dd>
+            </div>
+            <div>
+              <dt>Booster gifts</dt>
+              <dd>{signed(nil.boosterGifts)}</dd>
+            </div>
+            {nil.revenueShare !== 0 && (
+              <div>
+                <dt>Revenue share changes</dt>
+                <dd>{signed(nil.revenueShare)}</dd>
+              </div>
+            )}
+            <div className="ledger-total">
+              <dt>Next season&rsquo;s pool</dt>
+              <dd>{formatCurrency(nil.nextPool)}</dd>
+            </div>
+          </dl>
         </div>
       </div>
 
@@ -123,7 +207,7 @@ export function FinancesView({
               <div style={{ fontWeight: 600, fontSize: 13.5 }}>Revenue Share Cap</div>
               <div className="kpi-hint">
                 Current: <strong>{formatCurrency(financials.revenueShareCap)}/yr</strong> &middot; each $1.0M
-                moves the NIL pool by $500K
+                moves the NIL pool by $500K now and every year
               </div>
             </div>
             <div className="action-btn-row">
