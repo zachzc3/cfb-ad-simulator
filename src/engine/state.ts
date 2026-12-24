@@ -40,6 +40,13 @@ const AUDIT_THRESHOLD = 60;
 /** Below this confidence, the season review escalates the AD's board status. */
 const BOARD_WARNING_LEVEL = 40;
 const BOARD_ULTIMATUM_LEVEL = 15;
+/** How much of the player's rise or fall in rating the conference rivals match. */
+const RIVAL_RESPONSE = 0.4;
+const MIN_WIN_TARGET = 4;
+const MAX_WIN_TARGET = 11;
+/** The Board remembers only part of past goodwill above this level each year. */
+const BOARD_NEUTRAL_LEVEL = 50;
+const GOODWILL_KEPT = 0.5;
 /** Board confidence lost for a losing year, and for ending a year in debt. */
 const DEFICIT_PENALTY = 6;
 const DEBT_PENALTY = 20;
@@ -90,8 +97,10 @@ export function generateSchedule(school: School): ScheduledGame[] {
     });
 
   const confPool = CONF_OPPONENTS[school.conference.id] ?? CONF_OPPONENTS['pac-horizon'];
+  const original = STARTER_SCHOOLS.find((s) => s.id === school.id) ?? school;
+  const rivalShift = (teamBase - computeTeamRating(original)) * RIVAL_RESPONSE;
   const confGames = confPool.map((opp, idx) => {
-    const oppRating = clamp(opp.baseRating + (Math.random() * 6 - 3), 42, 96);
+    const oppRating = clamp(opp.baseRating + rivalShift + (Math.random() * 6 - 3), 42, 96);
     const isHome = idx % 2 === 1;
     return {
       week: idx + 5,
@@ -419,6 +428,18 @@ function reviewBoardStatus(
   return 'warning';
 }
 
+/** Beating the target raises it by a win. Falling well short lowers it by one. */
+function nextWinTarget(target: number, wins: number): number {
+  if (wins > target) return Math.max(target, Math.min(MAX_WIN_TARGET, target + 1));
+  if (wins <= target - 3) return Math.min(target, Math.max(MIN_WIN_TARGET, target - 1));
+  return target;
+}
+
+function fadeGoodwill(confidence: number): number {
+  if (confidence <= BOARD_NEUTRAL_LEVEL) return confidence;
+  return Math.round(BOARD_NEUTRAL_LEVEL + (confidence - BOARD_NEUTRAL_LEVEL) * GOODWILL_KEPT);
+}
+
 /** Up to two smaller programs willing to hire an AD fired from this school. */
 function findJobOffers(schoolId: string): string[] {
   const current = STARTER_SCHOOLS.find((s) => s.id === schoolId);
@@ -575,7 +596,7 @@ export function advanceWeek(state: GameState): GameState {
     nextSchool.financials.cashOnHand += netCash;
     nextSchool.financials.nilCollectivePool = nil.nextPool;
     nextSchool.stakeholders.boardConfidence = clamp(
-      nextSchool.stakeholders.boardConfidence + diff * 5,
+      fadeGoodwill(nextSchool.stakeholders.boardConfidence) + diff * 5,
       0,
       100
     );
@@ -672,6 +693,16 @@ export function advanceWeek(state: GameState): GameState {
       );
     }
     growBudget(nextSchool);
+
+    const oldTarget = nextSchool.expectationWins;
+    nextSchool.expectationWins = nextWinTarget(oldTarget, wins);
+    if (nextSchool.expectationWins !== oldTarget) {
+      const direction = nextSchool.expectationWins > oldTarget ? 'raised' : 'lowered';
+      recap.body += ` The Board ${direction} next season's target from ${oldTarget} to ${nextSchool.expectationWins} wins.`;
+      newLogs.push(
+        `${state.clock.year} Board ${direction} the win target to ${nextSchool.expectationWins}.`
+      );
+    }
 
     const review = reviewBoardStatus(
       state.boardStatus,
