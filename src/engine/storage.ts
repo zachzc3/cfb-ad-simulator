@@ -1,4 +1,5 @@
 import type { GameState } from '../types/game';
+import { createDonors } from './boosters';
 import { contractBuyout, generateCandidates } from './coaches';
 import { createLeague, playLeagueWeek } from './league';
 import { SAVE_VERSION, isPendingDecision } from './state';
@@ -15,7 +16,12 @@ export function saveGame(state: GameState): void {
 
 /** Fills in fields added since a save was written, so older careers keep working. */
 function upgradeSave(saved: GameState): GameState {
-  return addCoachMarket(addLeague(addDeadlines(saved)));
+  return addDonors(addCoachMarket(addLeague(addDeadlines(saved))));
+}
+
+function addDonors(saved: GameState): GameState {
+  if (saved.donors) return saved;
+  return { ...saved, donors: createDonors(saved.school), outreach: {}, complianceEvents: [] };
 }
 
 /** Contracts never used to end. Give expired ones a final year to be extended. */

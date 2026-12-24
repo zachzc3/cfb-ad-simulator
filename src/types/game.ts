@@ -1,4 +1,4 @@
-import type { CoachCandidate } from '../data/operations';
+import type { CoachCandidate, FacilityKey } from '../data/operations';
 
 export type OfficeTab =
   | 'dashboard'
@@ -122,6 +122,8 @@ export interface DecisionChoice {
   outcomeText: string;
   effects: DecisionEffect;
   coachLeaves?: boolean;
+  /** Makes the choice a gamble: `effects` apply on a win, these on a loss. */
+  gamble?: { winChance: number; loseEffects: DecisionEffect; loseText: string };
   minCash?: number;
 }
 
@@ -221,6 +223,35 @@ export interface Postseason {
   result: string;
 }
 
+export interface DonorWish {
+  kind: 'rival' | 'wins' | 'bowl' | 'nil' | 'facility' | 'coach';
+  text: string;
+  facilityKey?: FacilityKey;
+  amount?: number;
+  progress?: number;
+  done?: boolean;
+}
+
+export interface Donor {
+  name: string;
+  title: string;
+  mood: number; // 0-100
+  wish: DonorWish;
+}
+
+/** Limits on fundraising (yearly) and press conferences (once per phase). */
+export interface Outreach {
+  driveYear?: number;
+  pressKey?: string;
+  pressResult?: { line: string; backfired: boolean };
+}
+
+export interface ComplianceEvent {
+  year: number;
+  label: string;
+  change: number;
+}
+
 export type BoardStatus = 'secure' | 'warning' | 'ultimatum';
 
 export interface Firing {
@@ -247,6 +278,9 @@ export interface GameState {
   activeTab: OfficeTab;
   showNewCareer: boolean;
   careerStarted: boolean;
+  donors: Donor[];
+  outreach: Outreach;
+  complianceEvents: ComplianceEvent[];
   boardStatus: BoardStatus;
   fired?: Firing;
 }

@@ -1,5 +1,5 @@
 import { STARTER_SCHOOLS } from '../data/schools';
-import type { GameState, School } from '../types/game';
+import type { Donor, GameState, School } from '../types/game';
 
 /** Yearly growth. Costs outpace income, so standing still slowly loses money. */
 export const COST_GROWTH = 0.04;
@@ -34,6 +34,7 @@ export interface BudgetProjection {
   media: number;
   tickets: number;
   donations: number;
+  majorGifts: number;
   licensing: number;
   postseason: number;
   revenue: number;
@@ -49,7 +50,27 @@ export interface NilProjection {
   nextPool: number;
 }
 
-type BudgetInputs = Pick<GameState, 'school' | 'schedule' | 'clock' | 'history' | 'postseason'>;
+type BudgetInputs = Pick<GameState, 'school' | 'schedule' | 'clock' | 'history' | 'postseason' | 'donors'>;
+
+/** Major donors' part of a normal year's donations, split evenly between them. */
+const MAJOR_GIFT_SHARE = 0.1;
+
+/** Donors at this mood give their usual amount. */
+export const NORMAL_DONOR_MOOD = 60;
+/** Below this mood a donor gives nothing. */
+export const WITHHOLD_MOOD = 25;
+
+/** A normal year's donations. */
+export function donationBaseline(school: School): number {
+  const { financials, conference } = school;
+  return Math.max(0, financials.revenueProjected - conference.annualMediaPayout) * DONATION_SHARE;
+}
+
+/** What a donor gives this year. Unhappy donors give less, and angry ones nothing. */
+export function donorGift(school: School, donor: Donor, donorCount: number): number {
+  if (donor.mood < WITHHOLD_MOOD) return 0;
+  return Math.round((donationBaseline(school) * MAJOR_GIFT_SHARE * (donor.mood / NORMAL_DONOR_MOOD)) / donorCount);
+}
 
 /** True once this year's bill and Board review are done. */
 export function isSeasonClosed({ history, clock }: Pick<GameState, 'history' | 'clock'>): boolean {
@@ -97,13 +118,18 @@ export function projectBudget(state: BudgetInputs): BudgetProjection {
   const local = Math.max(0, financials.revenueProjected - media);
   const tickets = Math.round((local * TICKET_SHARE * attendance) / attendanceFor(normal.fanMorale, 0));
   const donations = Math.round(
-    local * DONATION_SHARE * (1 + (stakeholders.boosterSupport - normal.boosterSupport) * 0.004)
+    donationBaseline(state.school) * (1 - MAJOR_GIFT_SHARE) * (1 + (stakeholders.boosterSupport - normal.boosterSupport) * 0.004)
   );
   const licensing = Math.round(local * LICENSING_SHARE * (1 + winsOverTarget * 0.04));
 
   const postseason = isSeasonClosed(state) ? 0 : (state.postseason?.payout ?? 0);
 
-  const revenue = media + tickets + donations + licensing + postseason;
+  const majorGifts = state.donors.reduce(
+    (total, donor) => total + donorGift(state.school, donor, state.donors.length),
+    0
+  );
+
+  const revenue = media + tickets + donations + majorGifts + licensing + postseason;
   const expenses = financials.expensesProjected;
   const campusShare = Math.round(Math.max(0, revenue - expenses) * CAMPUS_SHARE);
   return {
@@ -112,6 +138,7 @@ export function projectBudget(state: BudgetInputs): BudgetProjection {
     media,
     tickets,
     donations,
+    majorGifts,
     licensing,
     postseason,
     revenue,
