@@ -1217,3 +1217,25 @@ button {
   align-items: flex-start;
   justify-content: flex-start;
 }
+
+/* Save slots */
+.slot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 24px;
+  margin-bottom: 10px;
+}
+
+.slot-name {
+  border-left: 3px solid;
+  padding-left: 10px;
+  margin-bottom: 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.slot-actions {
+  margin-top: auto;
+  padding-top: 16px;
+}

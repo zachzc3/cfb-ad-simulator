@@ -242,7 +242,6 @@ export function createInitialGameState(schoolId?: string, prior?: PriorCareer): 
       ...(prior?.log ?? []),
     ].slice(0, 60),
     activeTab: 'dashboard',
-    showNewCareer: false,
     careerStarted: Boolean(schoolId),
     donors: createDonors(school),
     outreach: {},

@@ -1,4 +1,4 @@
-import { ChevronRight, Menu, RefreshCw } from 'lucide-react';
+import { ChevronRight, FolderOpen, Menu } from 'lucide-react';
 import { formatPhase } from '../engine/state';
 import type { GameClock, School } from '../types/game';
 
@@ -8,7 +8,7 @@ interface TopBarProps {
   /** Name of the postseason game that advancing will play. */
   postseasonGame?: string;
   onAdvanceWeek: () => void;
-  onNewCareer: () => void;
+  onOpenCareers: () => void;
   expiringCount: number;
   unreadCount: number;
   menuOpen: boolean;
@@ -20,7 +20,7 @@ export function TopBar({
   clock,
   postseasonGame,
   onAdvanceWeek,
-  onNewCareer,
+  onOpenCareers,
   expiringCount,
   unreadCount,
   menuOpen,
@@ -77,9 +77,9 @@ export function TopBar({
           <span>Week {clock.week}</span>
         </div>
 
-        <button type="button" className="btn-ghost" onClick={onNewCareer} title="Start a new career" aria-label="New Career">
-          <RefreshCw size={14} />
-          <span className="btn-text">New Career</span>
+        <button type="button" className="btn-ghost" onClick={onOpenCareers} title="Switch or start a career" aria-label="Careers">
+          <FolderOpen size={14} />
+          <span className="btn-text">Careers</span>
         </button>
 
         <button type="button" className="btn-primary" onClick={onAdvanceWeek} title={postseasonGame}>

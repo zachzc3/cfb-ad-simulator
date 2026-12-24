@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import { BoostersView } from './components/BoostersView';
+import { CareersView } from './components/CareersView';
 import { CoachingView } from './components/CoachingView';
 import { ComplianceView } from './components/ComplianceView';
 import { ConferenceView } from './components/ConferenceView';
@@ -28,21 +29,34 @@ import {
 } from './engine/state';
 import { holdFundraisingDrive, holdPressConference, type PressLine } from './engine/boosters';
 import { nextPostseasonGame } from './engine/postseason';
-import { clearSave, loadGame, saveGame } from './engine/storage';
+import {
+  SLOTS,
+  clearSave,
+  loadActiveSlot,
+  loadGame,
+  readSlot,
+  saveActiveSlot,
+  saveGame,
+  summarizeCareer,
+  type SlotContents,
+  type SlotId,
+} from './engine/storage';
 import type { GameState, OfficeTab } from './types/game';
 
 export function App() {
-  const [state, setState] = useState<GameState>(() => {
-    const saved = loadGame();
-    if (saved) return saved;
-    return { ...createInitialGameState(), showNewCareer: true };
-  });
+  const [slot, setSlot] = useState<SlotId>(loadActiveSlot);
+  const [state, setState] = useState<GameState>(() => loadGame(slot) ?? createInitialGameState());
+  const [careersOpen, setCareersOpen] = useState(false);
+  // Slots are read from storage, so deleting one has to ask for a new render
+  const [, refreshSlots] = useReducer((count: number) => count + 1, 0);
+  /** The empty slot a new career will go in, while its school is being chosen. */
+  const [newCareerSlot, setNewCareerSlot] = useState<SlotId | null>(null);
 
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
-    saveGame(state);
-  }, [state]);
+    saveGame(state, slot);
+  }, [state, slot]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -99,15 +113,54 @@ export function App() {
   };
 
   const handleStartCareer = (schoolId: string) => {
-    clearSave();
-    setState(createInitialGameState(schoolId));
+    openCareer(createInitialGameState(schoolId), newCareerSlot ?? 1);
+  };
+
+  const openCareer = (career: GameState, careerSlot: SlotId) => {
+    saveActiveSlot(careerSlot);
+    setSlot(careerSlot);
+    setState(career);
+    setCareersOpen(false);
+    setNewCareerSlot(null);
+    setMenuOpen(false);
+  };
+
+  const handleContinueCareer = (careerSlot: SlotId) => {
+    const career = careerSlot === slot ? state : loadGame(careerSlot);
+    if (career) openCareer(career, careerSlot);
+  };
+
+  const handleDeleteCareer = (careerSlot: SlotId) => {
+    clearSave(careerSlot);
+    if (careerSlot === slot) setState(createInitialGameState());
+    // Stay on the career list, which now has an empty slot
+    setCareersOpen(true);
+    refreshSlots();
+  };
+
+  const readSlots = () =>
+    SLOTS.map((id): { id: SlotId; contents: SlotContents } => ({
+      id,
+      contents:
+        id === slot && state.careerStarted
+          ? { status: 'career', career: summarizeCareer(state) }
+          : readSlot(id),
+    }));
+
+  /** Goes straight to choosing a school when there is room, or to the career list when full. */
+  const handleNewCareer = () => {
+    const empty = readSlots().find(({ contents }) => contents.status === 'empty');
+    if (empty) setNewCareerSlot(empty.id);
+    else setCareersOpen(true);
   };
 
   const handleAcceptOffer = (schoolId: string) => {
     setState((prev) => acceptJobOffer(prev, schoolId));
   };
 
-  const openNewCareer = () => setState((prev) => ({ ...prev, showNewCareer: true }));
+  const slots = careersOpen || !state.careerStarted ? readSlots() : null;
+  const firstVisit = slots !== null && slots.every(({ contents }) => contents.status === 'empty');
+  const choosingSchool = newCareerSlot !== null || firstVisit;
 
   const unreadCount = state.inbox.filter((m) => !m.read || isPendingDecision(m)).length;
   const expiringCount = state.inbox.filter((m) => isPendingDecision(m) && m.weeksLeft === 1).length;
@@ -126,7 +179,7 @@ export function App() {
         clock={state.clock}
         postseasonGame={nextPostseasonGame(state)?.label}
         onAdvanceWeek={handleAdvanceWeek}
-        onNewCareer={openNewCareer}
+        onOpenCareers={() => setCareersOpen(true)}
         expiringCount={expiringCount}
         unreadCount={unreadCount}
         menuOpen={menuOpen}
@@ -176,27 +229,30 @@ export function App() {
         )}
       </main>
 
-      {state.fired && !state.showNewCareer && (
+      {state.fired && !slots && !choosingSchool && (
         <FiredView
           firing={state.fired}
           onAcceptOffer={handleAcceptOffer}
-          onNewCareer={openNewCareer}
+          onNewCareer={handleNewCareer}
+          onOpenCareers={() => setCareersOpen(true)}
         />
       )}
 
-      {state.showNewCareer && (
+      {slots && !choosingSchool && (
+        <CareersView
+          slots={slots}
+          activeSlot={state.careerStarted ? slot : undefined}
+          onContinue={handleContinueCareer}
+          onStart={setNewCareerSlot}
+          onDelete={handleDeleteCareer}
+          onClose={state.careerStarted ? () => setCareersOpen(false) : undefined}
+        />
+      )}
+
+      {choosingSchool && (
         <NewCareerView
           onSelectSchool={handleStartCareer}
-          replacing={
-            state.careerStarted && !state.fired
-              ? `${state.school.name}, ${state.clock.year}`
-              : undefined
-          }
-          onClose={
-            state.careerStarted
-              ? () => setState((prev) => ({ ...prev, showNewCareer: false }))
-              : undefined
-          }
+          onClose={firstVisit ? undefined : () => setNewCareerSlot(null)}
         />
       )}
     </div>

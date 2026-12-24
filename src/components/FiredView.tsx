@@ -6,9 +6,10 @@ interface FiredViewProps {
   firing: Firing;
   onAcceptOffer: (schoolId: string) => void;
   onNewCareer: () => void;
+  onOpenCareers: () => void;
 }
 
-export function FiredView({ firing, onAcceptOffer, onNewCareer }: FiredViewProps) {
+export function FiredView({ firing, onAcceptOffer, onNewCareer, onOpenCareers }: FiredViewProps) {
   const offers = STARTER_SCHOOLS.filter((s) => firing.offerSchoolIds.includes(s.id));
 
   return (
@@ -67,14 +68,18 @@ export function FiredView({ firing, onAcceptOffer, onNewCareer }: FiredViewProps
           </div>
         )}
 
-        <button
-          type="button"
-          className={offers.length > 0 ? 'btn-ghost' : 'btn-primary'}
-          style={{ marginTop: 18 }}
-          onClick={onNewCareer}
-        >
-          Start a New Career
-        </button>
+        <div className="action-btn-row" style={{ marginTop: 18 }}>
+          <button
+            type="button"
+            className={offers.length > 0 ? 'btn-ghost' : 'btn-primary'}
+            onClick={onNewCareer}
+          >
+            Start a New Career
+          </button>
+          <button type="button" className="btn-ghost" onClick={onOpenCareers}>
+            Your Careers
+          </button>
+        </div>
       </div>
     </div>
   );

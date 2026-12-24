@@ -2,9 +2,9 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import App from '../src/App';
 import { advanceWeek, createInitialGameState } from '../src/engine/state';
-import { saveGame } from '../src/engine/storage';
+import { saveActiveSlot, saveGame } from '../src/engine/storage';
 import type { GameState, OfficeTab } from '../src/types/game';
-import { SCHOOL_IDS, advanceTo, secureCareer } from './helpers';
+import { SAVE_KEY, SCHOOL_IDS, advanceTo, secureCareer } from './helpers';
 
 /** Every page in the menu, with its heading. */
 const PAGES: Record<OfficeTab, string> = {
@@ -22,7 +22,7 @@ const PAGES: Record<OfficeTab, string> = {
 const TABS = Object.entries(PAGES) as Array<[OfficeTab, string]>;
 
 function renderMain(state: GameState): string {
-  saveGame(state);
+  saveGame(state, 1);
   const html = renderToString(<App />);
   return html.slice(html.indexOf('<main'), html.indexOf('</main>'));
 }
@@ -48,11 +48,26 @@ describe('full-screen views', () => {
     expect(html.match(/Take the Job/g)).toHaveLength(SCHOOL_IDS.length);
   });
 
+  it('lists careers when the last slot played is empty', () => {
+    saveGame(createInitialGameState('gulf-coastal'), 2);
+    saveActiveSlot(1);
+    const html = renderToString(<App />);
+    expect(html).toContain('Your Careers');
+    expect(html).toContain('Continue');
+    expect(html).not.toContain('Playing now');
+  });
+
+  it('keeps a damaged save on the list', () => {
+    localStorage.setItem(SAVE_KEY, '{not json');
+    expect(renderToString(<App />)).toContain('be opened');
+    expect(localStorage.getItem(SAVE_KEY)).toBe('{not json');
+  });
+
   it('shows a firing', () => {
     let state = createInitialGameState('cascadia-state');
     while (!state.fired) state = advanceWeek(state);
-    saveGame(state);
-    expect(renderToString(<App />)).toContain('New Career');
+    saveGame(state, 1);
+    expect(renderToString(<App />)).toContain('Fired You');
   });
 
   it('shows an interim coach', () => {
