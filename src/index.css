@@ -1153,3 +1153,68 @@ button {
 .ledger .ledger-total dt {
   color: var(--text);
 }
+
+/* Standings and postseason bracket */
+.title-cutoff td {
+  border-bottom: 2px solid var(--gold);
+}
+
+.bracket {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 16px;
+}
+
+.bracket-round {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bracket-round h2 {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.bracket-game {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+.bracket-game.mine {
+  border-color: var(--gold);
+}
+
+.bracket-team {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 13px;
+}
+
+.bracket-team strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.bracket-team.out {
+  color: var(--text-muted);
+}
+
+.bracket-seed {
+  display: inline-block;
+  min-width: 16px;
+  margin-right: 4px;
+  font-size: 11px;
+  color: var(--gold);
+}
+
+@media (max-width: 760px) {
+  .data-table.compact th,
+  .data-table.compact td {
+    padding: 10px 8px;
+  }
+}

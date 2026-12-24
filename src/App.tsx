@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CoachingView } from './components/CoachingView';
+import { ConferenceView } from './components/ConferenceView';
 import { DashboardView } from './components/DashboardView';
 import { FacilitiesView } from './components/FacilitiesView';
 import { FinancesView } from './components/FinancesView';
@@ -24,22 +25,14 @@ import {
   resolveInboxChoice,
   upgradeFacility,
 } from './engine/state';
+import { nextPostseasonGame } from './engine/postseason';
 import { clearSave, loadGame, saveGame } from './engine/storage';
 import type { GameState, OfficeTab } from './types/game';
 
 const OFFICE_STUBS: Record<
-  'conference' | 'boosters' | 'compliance',
+  'boosters' | 'compliance',
   { title: string; description: string; plannedSystems: string[] }
 > = {
-  conference: {
-    title: 'Conference & Realignment',
-    description: 'Track media deals, conference prestige, expansion rumors, and invite odds.',
-    plannedSystems: [
-      'Conference standings and revenue distribution',
-      'Realignment pitches, exit fees, and invitations',
-      'TV partner negotiations',
-    ],
-  },
   boosters: {
     title: 'Boosters & Media',
     description: 'Manage donor expectations, press conferences, and public perception.',
@@ -145,6 +138,7 @@ export function App() {
       <TopBar
         school={state.school}
         clock={state.clock}
+        postseasonGame={nextPostseasonGame(state)?.label}
         onAdvanceWeek={handleAdvanceWeek}
         onNewCareer={openNewCareer}
         expiringCount={expiringCount}
@@ -183,9 +177,8 @@ export function App() {
         {state.activeTab === 'facilities' && (
           <FacilitiesView state={state} onUpgradeFacility={handleUpgradeFacility} />
         )}
-        {(state.activeTab === 'conference' ||
-          state.activeTab === 'boosters' ||
-          state.activeTab === 'compliance') && (
+        {state.activeTab === 'conference' && <ConferenceView state={state} />}
+        {(state.activeTab === 'boosters' || state.activeTab === 'compliance') && (
           <PlaceholderView {...OFFICE_STUBS[state.activeTab]} />
         )}
       </main>

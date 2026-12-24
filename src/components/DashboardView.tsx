@@ -1,6 +1,8 @@
 import { ArrowRight, DollarSign, Shield, Trophy, Users } from 'lucide-react';
 import { computeTeamRating, formatCurrency, isPendingDecision } from '../engine/state';
 import { projectBudget } from '../engine/economy';
+import { nextPostseasonGame } from '../engine/postseason';
+import { postseasonWinChance } from '../engine/ratings';
 import type { GameState, OfficeTab } from '../types/game';
 
 interface DashboardViewProps {
@@ -18,6 +20,8 @@ export function DashboardView({ state, onNavigate }: DashboardViewProps) {
   const nextGame = schedule.find((g) => !g.played);
   const lastGame = [...schedule].reverse().find((g) => g.played);
   const teamRating = computeTeamRating(school);
+  const postseasonGame = nextPostseasonGame(state);
+  const postseasonOpponent = postseasonGame?.teams.find((team) => !team.isPlayer);
 
   const meters = [
     { label: 'Board Confidence', value: school.stakeholders.boardConfidence },
@@ -139,7 +143,17 @@ export function DashboardView({ state, onNavigate }: DashboardViewProps) {
 
             <div className="matchup-box">
               <div className="matchup-label">Next Up</div>
-              {nextGame ? (
+              {postseasonGame && postseasonOpponent ? (
+                <>
+                  <div className="matchup-main">
+                    <strong>vs {postseasonOpponent.name}</strong>
+                  </div>
+                  <div className="kpi-hint">
+                    {postseasonGame.label} &middot; OVR {postseasonOpponent.rating} &middot;{' '}
+                    {postseasonWinChance(teamRating, postseasonOpponent.rating)}% win chance
+                  </div>
+                </>
+              ) : nextGame ? (
                 <>
                   <div className="matchup-main">
                     <strong>
@@ -152,7 +166,7 @@ export function DashboardView({ state, onNavigate }: DashboardViewProps) {
                   </div>
                 </>
               ) : (
-                <div className="kpi-hint">Regular season complete.</div>
+                <div className="kpi-hint">{state.postseason?.result || 'Regular season complete.'}</div>
               )}
             </div>
           </div>

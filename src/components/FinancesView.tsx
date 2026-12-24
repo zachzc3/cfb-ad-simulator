@@ -9,6 +9,7 @@ import {
   CAMPUS_SHARE,
   COST_GROWTH,
   NIL_SPEND_RATE,
+  isBudgetLocked,
   projectBudget,
   projectNil,
 } from '../engine/economy';
@@ -34,7 +35,7 @@ export function FinancesView({
   const signed = (amount: number) => `${amount >= 0 ? '+' : ''}${formatCurrency(amount)}`;
 
   const isNilFocus = mode === 'nil';
-  const budgetLocked = state.clock.phase === 'regular-season';
+  const budgetLocked = isBudgetLocked(state);
   const risk = auditRisk(state.school);
 
   return (
@@ -117,6 +118,12 @@ export function FinancesView({
               <dt>Conference media deal</dt>
               <dd>{formatCurrency(budget.media)}</dd>
             </div>
+            {budget.postseason > 0 && (
+              <div>
+                <dt>Postseason payouts</dt>
+                <dd>{formatCurrency(budget.postseason)}</dd>
+              </div>
+            )}
             <div className="ledger-total">
               <dt>Revenue</dt>
               <dd>{formatCurrency(budget.revenue)}</dd>
@@ -198,8 +205,8 @@ export function FinancesView({
           <div className="card-title">Annual Operating Allocations</div>
           <p className="inbox-body" style={{ marginBottom: 14 }}>
             {budgetLocked
-              ? 'Locked until the regular season ends, when this year’s budget is billed.'
-              : 'Billed when the regular season ends. Locks at kickoff.'}
+              ? 'Locked until the postseason ends, when this year’s budget is billed.'
+              : 'Billed after the postseason. Locks at kickoff.'}
           </p>
 
           <div className="budget-row">

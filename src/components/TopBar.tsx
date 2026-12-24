@@ -5,6 +5,8 @@ import type { GameClock, School } from '../types/game';
 interface TopBarProps {
   school: School;
   clock: GameClock;
+  /** Name of the postseason game that advancing will play. */
+  postseasonGame?: string;
   onAdvanceWeek: () => void;
   onNewCareer: () => void;
   expiringCount: number;
@@ -16,6 +18,7 @@ interface TopBarProps {
 export function TopBar({
   school,
   clock,
+  postseasonGame,
   onAdvanceWeek,
   onNewCareer,
   expiringCount,
@@ -31,7 +34,11 @@ export function TopBar({
     .toUpperCase();
 
   const advanceLabel =
-    clock.phase === 'regular-season' ? `Sim Week ${clock.week}` : 'Advance Week';
+    clock.phase === 'regular-season'
+      ? `Sim Week ${clock.week}`
+      : postseasonGame
+        ? 'Play Game'
+        : 'Advance Week';
 
   return (
     <header className="topbar">
@@ -75,7 +82,7 @@ export function TopBar({
           <span className="btn-text">New Career</span>
         </button>
 
-        <button type="button" className="btn-primary" onClick={onAdvanceWeek}>
+        <button type="button" className="btn-primary" onClick={onAdvanceWeek} title={postseasonGame}>
           {advanceLabel}
           {expiringCount > 0 && (
             <span className="expiring-tag" title="Unanswered decisions that lapse if you advance">

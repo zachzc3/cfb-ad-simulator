@@ -166,12 +166,53 @@ export interface SeasonSummary {
   bowlEligible: boolean;
   coachName: string;
   netCashChange: number;
+  postseasonResult?: string;
 }
 
 export interface GameClock {
   year: number;
   week: number;
   phase: SeasonPhase;
+}
+
+/** A conference rival's season. The player's own row comes from the schedule. */
+export interface LeagueTeam {
+  name: string;
+  mascot: string;
+  rating: number;
+  wins: number;
+  losses: number;
+  confWins: number;
+  confLosses: number;
+  beat: string[]; // conference teams beaten, for tiebreakers
+}
+
+export interface PostseasonTeam {
+  name: string;
+  conference: string;
+  rating: number;
+  wins: number;
+  losses: number;
+  isPlayer: boolean;
+  seed?: number;
+}
+
+export interface PostseasonGame {
+  label: string;
+  teams: [PostseasonTeam, PostseasonTeam];
+  scores?: [number, number];
+  winner?: string;
+}
+
+export interface Postseason {
+  titleGame: PostseasonGame;
+  contenders: PostseasonTeam[]; // every team in the country, for the rankings
+  otherChampions: string[];
+  bowl?: PostseasonGame;
+  bracket: PostseasonGame[][]; // one list of games per playoff round
+  champion?: string;
+  payout: number; // counts as revenue in the year-end bill
+  result: string;
 }
 
 export type BoardStatus = 'secure' | 'warning' | 'ultimatum';
@@ -190,6 +231,8 @@ export interface GameState {
   clock: GameClock;
   school: School;
   schedule: ScheduledGame[];
+  league: LeagueTeam[];
+  postseason?: Postseason;
   history: SeasonSummary[];
   inbox: InboxMessage[];
   seenEventIds: string[];
