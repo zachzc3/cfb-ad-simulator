@@ -94,7 +94,12 @@ export function DashboardView({ state, onNavigate }: DashboardViewProps) {
             {school.headCoach.name}
           </div>
           <div className="kpi-hint">
-            OVR {school.headCoach.overall} &middot; {school.headCoach.contractYearsRemaining} yrs left
+            OVR {school.headCoach.overall} &middot;{' '}
+            {school.headCoach.isInterim
+              ? 'Interim'
+              : school.headCoach.contractYearsRemaining <= 1
+                ? 'Final year'
+                : `${school.headCoach.contractYearsRemaining} yrs left`}{' '}
             &middot; Buyout {formatCurrency(school.headCoach.buyout)}
           </div>
         </div>

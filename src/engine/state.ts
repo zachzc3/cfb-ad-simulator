@@ -3,6 +3,17 @@ import type { CoachCandidate, FacilityProject } from '../data/operations';
 import { CONF_OPPONENTS } from '../data/conferences';
 import { STARTER_SCHOOLS } from '../data/schools';
 import {
+  appointInterim,
+  contractBuyout,
+  developCoach,
+  drawsOffer,
+  extensionTerms,
+  generateCandidates,
+  installCoach,
+  matchOfferEffects,
+  retires,
+} from './coaches';
+import {
   growBudget,
   isBudgetLocked,
   isSeasonClosed,
@@ -202,6 +213,7 @@ export function createInitialGameState(schoolId?: string, prior?: PriorCareer): 
       phase: 'offseason',
     },
     school,
+    candidates: generateCandidates(school),
     schedule,
     league: createLeague(schedule),
     history: prior?.history ?? [],
@@ -297,7 +309,7 @@ export function applyDecisionEffects(school: School, effects: DecisionEffect): S
     const previousSalary = next.headCoach.annualSalary;
     next.headCoach.annualSalary = Math.max(500_000, previousSalary + effects.annualSalary);
     next.financials.expensesProjected += next.headCoach.annualSalary - previousSalary;
-    next.headCoach.buyout = Math.round(next.headCoach.annualSalary * Math.max(1, next.headCoach.contractYearsRemaining) * 0.7);
+    next.headCoach.buyout = contractBuyout(next.headCoach);
   }
 
   return next;
@@ -316,6 +328,7 @@ export function resolveInboxChoice(
   if (choice.minCash && state.school.financials.cashOnHand < choice.minCash) return state;
 
   const nextSchool = applyDecisionEffects(state.school, choice.effects);
+  if (choice.coachLeaves) appointInterim(nextSchool);
   const nextInbox = state.inbox.map((m) =>
     m.id === messageId
       ? { ...m, read: true, urgent: false, resolvedChoiceId: choiceId, resolvedOutcome: choice.outcomeText }
@@ -393,7 +406,8 @@ function lapseDecisions(
   const nextInbox = inbox.map((msg) => {
     if (!isPendingDecision(msg) || msg.weeksLeft === undefined) return msg;
     if (msg.weeksLeft > 1) return { ...msg, weeksLeft: msg.weeksLeft - 1 };
-    nextSchool = applyDecisionEffects(nextSchool, IGNORED_EFFECTS[msg.category]);
+    nextSchool = applyDecisionEffects(nextSchool, msg.ifIgnored?.effects ?? IGNORED_EFFECTS[msg.category]);
+    if (msg.ifIgnored?.coachLeaves) appointInterim(nextSchool);
     lapsed.push(msg);
     return {
       ...msg,
@@ -401,10 +415,78 @@ function lapseDecisions(
       expired: true,
       urgent: false,
       read: true,
-      resolvedOutcome: 'You never answered, and people noticed.',
+      resolvedOutcome: msg.ifIgnored?.outcomeText ?? 'You never answered, and people noticed.',
     };
   });
   return { school: nextSchool, inbox: nextInbox, lapsed };
+}
+
+function coachMessage(
+  id: string,
+  clock: GameState['clock'],
+  message: Pick<InboxMessage, 'from' | 'role' | 'subject' | 'body'> & Partial<InboxMessage>
+): InboxMessage {
+  return {
+    id: `${id}-${clock.year}`,
+    week: clock.week,
+    year: clock.year,
+    category: 'coach',
+    urgent: true,
+    read: false,
+    ...message,
+  };
+}
+
+/** Lets a bigger school come calling. Unanswered, the coach takes the job. */
+function createOfferMessage(school: School, clock: GameState['clock']): InboxMessage {
+  const coach = school.headCoach;
+  const match = matchOfferEffects(coach);
+  const leaving = { cashOnHand: coach.buyout, fanMorale: -5, boosterSupport: -3 };
+  return coachMessage('coach-offer', clock, {
+    from: 'Rick Mercer',
+    role: 'Head Coach Agent',
+    subject: `A Bigger School Wants ${coach.name}`,
+    body: `${coach.name} (OVR ${coach.overall}) has an offer on the table. You can match it, or let the other school pay the ${formatCurrency(coach.buyout)} buyout and promote an interim.`,
+    coachName: coach.name,
+    weeksLeft: 2,
+    choices: [
+      {
+        id: 'match',
+        label: `Match with a ${formatCurrency(match.annualSalary ?? 0)} raise`,
+        description: 'Keep your coach, at a higher salary every year.',
+        outcomeText: `${coach.name} turned the offer down and is staying.`,
+        effects: match,
+      },
+      {
+        id: 'let-go',
+        label: 'Take the buyout',
+        description: 'An assistant takes over until you hire someone.',
+        outcomeText: `${coach.name} left. An interim is in charge.`,
+        effects: leaving,
+        coachLeaves: true,
+      },
+    ],
+    ifIgnored: {
+      effects: { ...leaving, fanMorale: -8, boosterSupport: -6 },
+      coachLeaves: true,
+      outcomeText: `${coach.name} took the job without hearing from you. An interim is in charge.`,
+    },
+  });
+}
+
+/** Closes open decisions about a coach who is no longer here. */
+function closeMootDecisions(inbox: InboxMessage[], coachName: string): InboxMessage[] {
+  return inbox.map((msg) =>
+    isPendingDecision(msg) && msg.coachName !== undefined && msg.coachName !== coachName
+      ? {
+          ...msg,
+          expired: true,
+          urgent: false,
+          read: true,
+          resolvedOutcome: `${msg.coachName} is no longer your coach.`,
+        }
+      : msg
+  );
 }
 
 /** Percent chance of sanctions at the season review. */
@@ -471,6 +553,7 @@ export function advanceWeek(state: GameState): GameState {
     ? applyDecisionEffects(lapse.school, postseasonStep.effects)
     : lapse.school;
   let nextLeague = state.league;
+  let nextCandidates = state.candidates;
   let nextPostseason = postseasonStep?.postseason ?? state.postseason;
   let nextBoardStatus = state.boardStatus;
   let fired: GameState['fired'];
@@ -704,6 +787,40 @@ export function advanceWeek(state: GameState): GameState {
       );
     }
 
+    // The hiring market opens, and this year's coach grows, ages, retires or gets courted
+    nextCandidates = generateCandidates(nextSchool);
+    const coach = nextSchool.headCoach;
+    const oldOverall = coach.overall;
+    developCoach(coach, wins, oldTarget);
+    if (coach.overall !== oldOverall) {
+      recap.body += ` ${coach.name} went from OVR ${oldOverall} to ${coach.overall}.`;
+    }
+    if (retires(coach)) {
+      appointInterim(nextSchool);
+      nextInbox = [
+        coachMessage('coach-retired', nextClock, {
+          from: coach.name,
+          role: 'Former Head Coach',
+          subject: `${coach.name} Is Retiring`,
+          body: `At ${coach.age}, ${coach.name} is stepping away. ${nextSchool.headCoach.name} is the interim until you hire a new head coach.`,
+        }),
+        ...nextInbox,
+      ];
+      newLogs.push(`${state.clock.year}: ${coach.name} retired.`);
+    } else if (coach.contractYearsRemaining <= 1 && !coach.isInterim) {
+      nextInbox = [
+        coachMessage('contract-ending', nextClock, {
+          from: 'Rick Mercer',
+          role: 'Head Coach Agent',
+          subject: `${coach.name}'s Contract Is Up`,
+          body: `Extend ${coach.name} on the Coaching Staff page before the new season opens in 2 weeks, or your coach walks and an interim takes over. Letting the deal end costs no buyout.`,
+        }),
+        ...nextInbox,
+      ];
+    } else if (drawsOffer(nextSchool, wins, oldTarget)) {
+      nextInbox = [createOfferMessage(nextSchool, nextClock), ...nextInbox];
+    }
+
     const review = reviewBoardStatus(
       state.boardStatus,
       nextSchool.stakeholders.boardConfidence,
@@ -745,13 +862,25 @@ export function advanceWeek(state: GameState): GameState {
   if (state.clock.phase === 'coaching-carousel' && nextClock.phase === 'offseason') {
     nextSchool.record = { wins: 0, losses: 0, confWins: 0, confLosses: 0 };
     nextSchool.headCoach.age += 1;
-    nextSchool.headCoach.contractYearsRemaining = Math.max(
-      0,
-      nextSchool.headCoach.contractYearsRemaining - 1
-    );
-    nextSchool.headCoach.buyout = Math.round(
-      nextSchool.headCoach.annualSalary * Math.max(0.5, nextSchool.headCoach.contractYearsRemaining) * 0.7
-    );
+    const coach = nextSchool.headCoach;
+    if (!coach.isInterim) {
+      if (coach.contractYearsRemaining <= 1) {
+        appointInterim(nextSchool);
+        newLogs.push(`${nextClock.year}: ${coach.name} left when the contract ended.`);
+        nextInbox = [
+          coachMessage('coach-left', nextClock, {
+            from: nextSchool.headCoach.name,
+            role: 'Interim Head Coach',
+            subject: `${coach.name} Is Gone`,
+            body: `${coach.name}'s contract ended and nobody signed a new one. ${nextSchool.headCoach.name} is the interim (OVR ${nextSchool.headCoach.overall}). Hire a replacement with no buyout, or make the interim permanent.`,
+          }),
+          ...nextInbox,
+        ];
+      } else {
+        coach.contractYearsRemaining -= 1;
+        coach.buyout = contractBuyout(coach);
+      }
+    }
     nextSchedule = generateSchedule(nextSchool);
     nextLeague = createLeague(nextSchedule);
     nextPostseason = undefined;
@@ -783,11 +912,12 @@ export function advanceWeek(state: GameState): GameState {
     school: nextSchool,
     boardStatus: nextBoardStatus,
     fired,
+    candidates: nextCandidates,
     schedule: nextSchedule,
     league: nextLeague,
     postseason: nextPostseason,
     history: nextHistory,
-    inbox: nextInbox,
+    inbox: closeMootDecisions(nextInbox, nextSchool.headCoach.name),
     seenEventIds: nextSeen,
     log: [...newLogs, ...state.log].slice(0, 60),
   };
@@ -819,26 +949,25 @@ function refreshScheduleProbabilities(
   );
 }
 
-export function canExtendCoach(state: GameState, yearsAdded: number): boolean {
+export function canExtendCoach(state: GameState): boolean {
   const coach = state.school.headCoach;
+  const yearsAdded = extensionTerms(coach).years;
   return (
     coach.lastExtensionYear !== state.clock.year &&
     coach.contractYearsRemaining + yearsAdded <= MAX_CONTRACT_YEARS
   );
 }
 
-export function extendHeadCoach(
-  state: GameState,
-  yearsAdded: number,
-  raiseAmount: number
-): GameState {
-  if (!canExtendCoach(state, yearsAdded)) return state;
+export function extendHeadCoach(state: GameState): GameState {
+  if (!canExtendCoach(state)) return state;
+  const { years: yearsAdded, raise: raiseAmount } = extensionTerms(state.school.headCoach);
   const nextSchool = structuredClone(state.school);
   const coach = nextSchool.headCoach;
   coach.contractYearsRemaining += yearsAdded;
   coach.annualSalary += raiseAmount;
   coach.lastExtensionYear = state.clock.year;
-  coach.buyout = Math.round(coach.annualSalary * Math.max(1, coach.contractYearsRemaining) * 0.7);
+  coach.isInterim = false;
+  coach.buyout = contractBuyout(coach);
   coach.hotSeat = clamp(coach.hotSeat - 15, 0, 100);
   nextSchool.financials.expensesProjected += raiseAmount;
   nextSchool.stakeholders.fanMorale = clamp(nextSchool.stakeholders.fanMorale + 4, 0, 100);
@@ -851,25 +980,29 @@ export function extendHeadCoach(
   };
 }
 
+/** Replacing an interim is free, even for a school in debt. */
+export function canAffordBuyout(school: School): boolean {
+  const { buyout } = school.headCoach;
+  return buyout === 0 || school.financials.cashOnHand >= buyout;
+}
+
 export function hireHeadCoach(state: GameState, candidate: CoachCandidate): GameState {
   const buyoutCost = state.school.headCoach.buyout;
-  if (state.school.financials.cashOnHand < buyoutCost) return state;
+  if (!canAffordBuyout(state.school)) return state;
 
   const oldCoach = state.school.headCoach;
   const nextSchool = structuredClone(state.school);
   nextSchool.financials.cashOnHand -= buyoutCost;
-  nextSchool.financials.expensesProjected += candidate.annualSalary - oldCoach.annualSalary;
-  nextSchool.headCoach = {
+  installCoach(nextSchool, {
     name: candidate.name,
     age: candidate.age,
     archetype: candidate.archetype,
     overall: candidate.overall,
     annualSalary: candidate.annualSalary,
     contractYearsRemaining: candidate.yearsRequested,
-    buyout: Math.round(candidate.annualSalary * candidate.yearsRequested * 0.7),
     hotSeat: 10,
     lastExtensionYear: state.clock.year,
-  };
+  });
   nextSchool.stakeholders.boosterSupport = clamp(
     nextSchool.stakeholders.boosterSupport + (candidate.overall >= oldCoach.overall ? 6 : -4),
     0,
@@ -886,10 +1019,12 @@ export function hireHeadCoach(state: GameState, candidate: CoachCandidate): Game
     100
   );
 
-  const entry = `${state.clock.year} ${formatPhase(state.clock.phase)}, Wk ${state.clock.week}: Bought out ${oldCoach.name} (${formatCurrency(buyoutCost)}) and hired ${candidate.name} (${candidate.archetype}, OVR ${candidate.overall}).`;
+  const entry = `${state.clock.year} ${formatPhase(state.clock.phase)}, Wk ${state.clock.week}: ${buyoutCost > 0 ? `Bought out ${oldCoach.name} (${formatCurrency(buyoutCost)})` : `Replaced ${oldCoach.name}`} and hired ${candidate.name} (${candidate.archetype}, OVR ${candidate.overall}).`;
   return {
     ...state,
     school: nextSchool,
+    inbox: closeMootDecisions(state.inbox, candidate.name),
+    candidates: state.candidates.filter((c) => c.id !== candidate.id),
     schedule: refreshScheduleProbabilities(nextSchool, state.schedule),
     log: [entry, ...state.log].slice(0, 60),
   };

@@ -92,8 +92,8 @@ export function App() {
     setState((prev) => markMessageRead(prev, messageId));
   };
 
-  const handleExtendCoach = (yearsAdded: number, raiseAmount: number) => {
-    setState((prev) => extendHeadCoach(prev, yearsAdded, raiseAmount));
+  const handleExtendCoach = () => {
+    setState((prev) => extendHeadCoach(prev));
   };
 
   const handleHireCoach = (candidate: CoachCandidate) => {

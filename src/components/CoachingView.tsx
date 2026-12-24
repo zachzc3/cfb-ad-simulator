@@ -1,23 +1,25 @@
 import { UserCheck, Flame, DollarSign } from 'lucide-react';
-import { COACH_CANDIDATE_POOL, type CoachCandidate } from '../data/operations';
-import { canExtendCoach, formatCurrency } from '../engine/state';
+import type { CoachCandidate } from '../data/operations';
+import { coachOutlook, extensionTerms } from '../engine/coaches';
+import { canAffordBuyout, canExtendCoach, formatCurrency } from '../engine/state';
 import type { GameState } from '../types/game';
 
 interface CoachingViewProps {
   state: GameState;
-  onExtendCoach: (yearsAdded: number, raiseAmount: number) => void;
+  onExtendCoach: () => void;
   onHireCoach: (candidate: CoachCandidate) => void;
 }
 
 export function CoachingView({ state, onExtendCoach, onHireCoach }: CoachingViewProps) {
   const { school } = state;
   const coach = school.headCoach;
-  const canAffordBuyout = school.financials.cashOnHand >= coach.buyout;
-  const raiseAmount = Math.max(250_000, Math.round(coach.annualSalary * 0.12));
+  const buyoutCovered = canAffordBuyout(school);
+  const terms = extensionTerms(coach);
+  const finalYear = !coach.isInterim && coach.contractYearsRemaining <= 1;
 
-  const canExtend = canExtendCoach(state, 2);
+  const canExtend = canExtendCoach(state);
 
-  const candidates = COACH_CANDIDATE_POOL.filter((c) => c.name !== coach.name);
+  const candidates = state.candidates;
 
   return (
     <div>
@@ -45,10 +47,14 @@ export function CoachingView({ state, onExtendCoach, onHireCoach }: CoachingView
 
         <div className="coach-current-grid">
           <div>
-            <div style={{ fontSize: 22, fontWeight: 700 }}>{coach.name}</div>
+            <div style={{ fontSize: 22, fontWeight: 700 }}>
+              {coach.name}
+              {coach.isInterim && <span className="rivalry-tag">Interim</span>}
+            </div>
             <div className="school-meta" style={{ marginTop: 4 }}>
               Age {coach.age} &middot; {coach.archetype} &middot; OVR{' '}
-              <strong style={{ color: 'var(--text)' }}>{coach.overall}</strong>
+              <strong style={{ color: 'var(--text)' }}>{coach.overall}</strong> &middot;{' '}
+              {coachOutlook(coach.age)}
             </div>
           </div>
 
@@ -59,7 +65,13 @@ export function CoachingView({ state, onExtendCoach, onHireCoach }: CoachingView
             </div>
             <div>
               <span>Years Left</span>
-              <strong>{coach.contractYearsRemaining} yrs</strong>
+              <strong style={finalYear ? { color: 'var(--warning)' } : undefined}>
+                {coach.isInterim
+                  ? 'Interim'
+                  : finalYear
+                    ? 'Final year'
+                    : `${coach.contractYearsRemaining} yrs`}
+              </strong>
             </div>
             <div>
               <span>Buyout</span>
@@ -72,10 +84,11 @@ export function CoachingView({ state, onExtendCoach, onHireCoach }: CoachingView
               type="button"
               className="btn-primary"
               disabled={!canExtend}
-              onClick={() => onExtendCoach(2, raiseAmount)}
+              onClick={() => onExtendCoach()}
             >
               <UserCheck size={15} />
-              Extend +2 yrs (+{formatCurrency(raiseAmount)}/yr)
+              {coach.isInterim ? 'Make permanent' : `Extend +${terms.years} yrs`} (+
+              {formatCurrency(terms.raise)}/yr)
             </button>
             {!canExtend && (
               <div className="kpi-hint">
@@ -106,10 +119,15 @@ export function CoachingView({ state, onExtendCoach, onHireCoach }: CoachingView
       <div className="card-title" style={{ marginBottom: 10 }}>
         <span>Available Candidates</span>
         <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-          Hiring fires {coach.name} &amp; pays {formatCurrency(coach.buyout)} buyout
+          {coach.isInterim
+            ? 'No buyout to replace an interim'
+            : `Hiring fires ${coach.name} and pays a ${formatCurrency(coach.buyout)} buyout`}
         </span>
       </div>
 
+      <p className="page-subtitle" style={{ marginBottom: 12 }}>
+        New candidates arrive after each season. Better programs draw better coaches.
+      </p>
       <div className="school-grid">
         {candidates.map((cand) => (
           <div key={cand.id} className="school-card">
@@ -118,7 +136,7 @@ export function CoachingView({ state, onExtendCoach, onHireCoach }: CoachingView
               {cand.name}
             </div>
             <div className="school-meta" style={{ marginBottom: 10 }}>
-              Age {cand.age} &middot; {cand.yearsRequested}-yr deal requested
+              Age {cand.age} &middot; {coachOutlook(cand.age)} &middot; {cand.yearsRequested}-yr deal
             </div>
             <p className="school-tagline">{cand.bio}</p>
 
@@ -137,11 +155,13 @@ export function CoachingView({ state, onExtendCoach, onHireCoach }: CoachingView
               type="button"
               className="btn-primary"
               style={{ width: '100%', justifyContent: 'center', marginTop: 12 }}
-              disabled={!canAffordBuyout}
+              disabled={!buyoutCovered}
               onClick={() => onHireCoach(cand)}
             >
-              {canAffordBuyout
-                ? `Hire (${formatCurrency(coach.buyout)} buyout)`
+              {buyoutCovered
+                ? coach.buyout > 0
+                  ? `Hire (${formatCurrency(coach.buyout)} buyout)`
+                  : 'Hire'
                 : `Need ${formatCurrency(coach.buyout)} cash`}
             </button>
           </div>
