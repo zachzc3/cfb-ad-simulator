@@ -1,6 +1,13 @@
 import { EVENT_TEMPLATES } from '../data/events';
 import type { CoachCandidate, FacilityProject } from '../data/operations';
 import { STARTER_SCHOOLS } from '../data/schools';
+import {
+  growBudget,
+  nilFromRevenueShare,
+  projectBudget,
+  projectNil,
+  transferGoodwill,
+} from './economy';
 import type {
   BoardStatus,
   DecisionEffect,
@@ -25,6 +32,9 @@ const AUDIT_THRESHOLD = 60;
 /** Below this confidence, the season review escalates the AD's board status. */
 const BOARD_WARNING_LEVEL = 40;
 const BOARD_ULTIMATUM_LEVEL = 15;
+/** Board confidence lost for a losing year, and for ending a year in debt. */
+const DEFICIT_PENALTY = 6;
+const DEBT_PENALTY = 20;
 
 /** What happens when a decision's deadline passes without an answer. */
 export const IGNORED_EFFECTS: Record<InboxMessage['category'], DecisionEffect> = {
@@ -560,9 +570,16 @@ export function advanceWeek(state: GameState): GameState {
   if (state.clock.phase === 'regular-season' && nextClock.phase === 'postseason') {
     const { wins, losses, confWins, confLosses } = nextSchool.record;
     const diff = wins - nextSchool.expectationWins;
-    const netCash = nextSchool.financials.revenueProjected - nextSchool.financials.expensesProjected;
+    const budget = projectBudget({
+      school: nextSchool,
+      schedule: nextSchedule,
+      clock: state.clock,
+    });
+    const netCash = budget.net;
+    const nil = projectNil(nextSchool);
 
     nextSchool.financials.cashOnHand += netCash;
+    nextSchool.financials.nilCollectivePool = nil.nextPool;
     nextSchool.stakeholders.boardConfidence = clamp(
       nextSchool.stakeholders.boardConfidence + diff * 5,
       0,
@@ -584,6 +601,8 @@ export function advanceWeek(state: GameState): GameState {
     };
     nextHistory = [summary, ...nextHistory];
 
+    const moneyRecap = `The year ${netCash >= 0 ? `added ${formatCurrency(netCash)} to` : `took ${formatCurrency(-netCash)} from`} reserves. We paid players ${formatCurrency(nil.spent)} in NIL, leaving ${formatCurrency(nil.nextPool)} in the pool for next season.`;
+
     const recap: InboxMessage = {
       id: `season-recap-${state.clock.year}`,
       from: 'Dr. Elena Morales',
@@ -591,8 +610,8 @@ export function advanceWeek(state: GameState): GameState {
       subject: `${state.clock.year} Season Review: ${wins}-${losses}`,
       body:
         diff >= 0
-          ? `Strong finish! Going ${wins}-${losses} (${confWins}-${confLosses} ${nextSchool.conference.shortName}) met or beat the Board's ${nextSchool.expectationWins}-win target. Annual operating net added ${formatCurrency(netCash)} to reserves.`
-          : `We finished ${wins}-${losses} (${confWins}-${confLosses} ${nextSchool.conference.shortName}), short of our ${nextSchool.expectationWins}-win expectation. Donors and the Board will expect a response this offseason.`,
+          ? `Strong finish! Going ${wins}-${losses} (${confWins}-${confLosses} ${nextSchool.conference.shortName}) met or beat the Board's ${nextSchool.expectationWins}-win target. ${moneyRecap}`
+          : `We finished ${wins}-${losses} (${confWins}-${confLosses} ${nextSchool.conference.shortName}), short of our ${nextSchool.expectationWins}-win expectation. Donors and the Board will expect a response this offseason. ${moneyRecap}`,
       week: nextClock.week,
       year: nextClock.year,
       category: 'finance',
@@ -617,7 +636,7 @@ export function advanceWeek(state: GameState): GameState {
     });
 
     if (Math.random() * 100 < auditRisk(nextSchool)) {
-      const fine = Math.round(nextSchool.financials.revenueProjected * 0.04);
+      const fine = Math.round(budget.revenue * 0.04);
       nextSchool.financials.cashOnHand -= fine;
       nextSchool.prestige = clamp(nextSchool.prestige - 4, 20, 99);
       nextSchool.stakeholders.boardConfidence = clamp(
@@ -645,12 +664,22 @@ export function advanceWeek(state: GameState): GameState {
 
     if (nextSchool.financials.cashOnHand < 0) {
       nextSchool.stakeholders.boardConfidence = clamp(
-        nextSchool.stakeholders.boardConfidence - 20,
+        nextSchool.stakeholders.boardConfidence - DEBT_PENALTY,
         0,
         100
       );
       newLogs.push(`${state.clock.year} Finances: closed the year in debt. Board confidence fell.`);
+    } else if (netCash < 0) {
+      nextSchool.stakeholders.boardConfidence = clamp(
+        nextSchool.stakeholders.boardConfidence - DEFICIT_PENALTY,
+        0,
+        100
+      );
+      newLogs.push(
+        `${state.clock.year} Finances: lost ${formatCurrency(-netCash)} on the year. Board confidence fell.`
+      );
     }
+    growBudget(nextSchool);
 
     const review = reviewBoardStatus(
       state.boardStatus,
@@ -844,8 +873,13 @@ export function allocateCashToNil(state: GameState, amount: number): GameState {
   const nextSchool = structuredClone(state.school);
   nextSchool.financials.cashOnHand -= amount;
   nextSchool.financials.nilCollectivePool += amount;
-  nextSchool.stakeholders.fanMorale = clamp(nextSchool.stakeholders.fanMorale + 2, 0, 100);
-  nextSchool.stakeholders.boosterSupport = clamp(nextSchool.stakeholders.boosterSupport + 3, 0, 100);
+  const goodwill = transferGoodwill(state.school, amount);
+  nextSchool.stakeholders.fanMorale = clamp(nextSchool.stakeholders.fanMorale + goodwill.fans, 0, 100);
+  nextSchool.stakeholders.boosterSupport = clamp(
+    nextSchool.stakeholders.boosterSupport + goodwill.boosters,
+    0,
+    100
+  );
 
   const entry = `${state.clock.year} ${formatPhase(state.clock.phase)}, Wk ${state.clock.week}: Allocated ${formatCurrency(amount)} from cash reserves to NIL Collective.`;
   return {
@@ -876,11 +910,6 @@ export function canAdjustBudget(
   const staffing =
     (financials.complianceStaffing ?? DEFAULT_COMPLIANCE_STAFFING) + deltaExpenses;
   return staffing >= MIN_COMPLIANCE_STAFFING && staffing <= MAX_COMPLIANCE_STAFFING;
-}
-
-/** Symmetric, so raising and then cutting the share nets out to nothing. */
-function nilFromRevenueShare(deltaExpenses: number): number {
-  return Math.round(deltaExpenses * 0.5);
 }
 
 export function adjustOperatingBudget(

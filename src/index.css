@@ -1125,3 +1125,31 @@ button {
     transition: none;
   }
 }
+
+/* Budget breakdown */
+.ledger > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  font-size: 13px;
+}
+
+.ledger dt {
+  color: var(--text-muted);
+}
+
+.ledger dd {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ledger .ledger-total {
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+  font-weight: 700;
+}
+
+.ledger .ledger-total dt {
+  color: var(--text);
+}
