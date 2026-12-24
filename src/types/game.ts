@@ -1,3 +1,5 @@
+import type { CoachCandidate } from '../data/operations';
+
 export type OfficeTab =
   | 'dashboard'
   | 'inbox'
@@ -35,6 +37,7 @@ export interface HeadCoach {
   contractYearsRemaining: number;
   buyout: number;
   hotSeat: number; // 0-100 (100 = about to be fired)
+  isInterim?: boolean; // filling in until a permanent hire; no buyout
   lastExtensionYear?: number; // season of the latest deal; one new deal per year
 }
 
@@ -118,6 +121,7 @@ export interface DecisionChoice {
   description: string;
   outcomeText: string;
   effects: DecisionEffect;
+  coachLeaves?: boolean;
   minCash?: number;
 }
 
@@ -138,6 +142,8 @@ export interface InboxMessage {
   resolvedOutcome?: string;
   weeksLeft?: number; // calendar advances left before the decision lapses
   expired?: boolean;
+  coachName?: string; // the decision is moot once this coach is gone
+  ifIgnored?: { effects: DecisionEffect; coachLeaves?: boolean; outcomeText: string };
 }
 
 export interface ScheduledGame {
@@ -230,6 +236,7 @@ export interface GameState {
   adName: string;
   clock: GameClock;
   school: School;
+  candidates: CoachCandidate[];
   schedule: ScheduledGame[];
   league: LeagueTeam[];
   postseason?: Postseason;

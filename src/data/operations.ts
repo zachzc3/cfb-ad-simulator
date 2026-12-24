@@ -1,73 +1,11 @@
 import type { HeadCoach } from '../types/game';
 
-export interface CoachCandidate extends Omit<HeadCoach, 'contractYearsRemaining' | 'buyout' | 'hotSeat'> {
+export interface CoachCandidate
+  extends Pick<HeadCoach, 'name' | 'age' | 'archetype' | 'overall' | 'annualSalary'> {
   id: string;
   bio: string;
   yearsRequested: number;
 }
-
-export const COACH_CANDIDATE_POOL: CoachCandidate[] = [
-  {
-    id: 'caleb-mercer',
-    name: 'Caleb Mercer',
-    age: 36,
-    archetype: 'Rising Star',
-    overall: 73,
-    annualSalary: 2_600_000,
-    yearsRequested: 4,
-    bio: 'Young offensive mind from a top-10 program. High upside, affordable deal.',
-  },
-  {
-    id: 'derek-vance',
-    name: 'Derek Vance',
-    age: 48,
-    archetype: 'Recruiter',
-    overall: 80,
-    annualSalary: 5_200_000,
-    yearsRequested: 4,
-    bio: 'Relentless closer with deep regional ties and a proven portal pitch.',
-  },
-  {
-    id: 'andre-cole',
-    name: 'Andre Cole',
-    age: 53,
-    archetype: 'Tactician',
-    overall: 84,
-    annualSalary: 7_100_000,
-    yearsRequested: 5,
-    bio: 'Veteran game-planner known for squeezing extra wins out of tight rosters.',
-  },
-  {
-    id: 'wyatt-brooks',
-    name: 'Wyatt Brooks',
-    age: 45,
-    archetype: 'Motivator',
-    overall: 77,
-    annualSalary: 3_900_000,
-    yearsRequested: 4,
-    bio: 'Players-first leader who thrives turning around bruised locker rooms.',
-  },
-  {
-    id: 'nolan-pierce',
-    name: 'Nolan Pierce',
-    age: 56,
-    archetype: 'CEO',
-    overall: 89,
-    annualSalary: 10_200_000,
-    yearsRequested: 5,
-    bio: 'Big-name program builder who commands national media and major donors.',
-  },
-  {
-    id: 'tyler-soto',
-    name: 'Tyler Soto',
-    age: 41,
-    archetype: 'Tactician',
-    overall: 75,
-    annualSalary: 3_100_000,
-    yearsRequested: 3,
-    bio: 'Analytical defensive coordinator ready for his first head-coaching chair.',
-  },
-];
 
 export type FacilityKey =
   | 'stadiumGrade'

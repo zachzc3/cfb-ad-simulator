@@ -1,4 +1,5 @@
 import type { GameState } from '../types/game';
+import { contractBuyout, generateCandidates } from './coaches';
 import { createLeague, playLeagueWeek } from './league';
 import { SAVE_VERSION, isPendingDecision } from './state';
 
@@ -14,7 +15,16 @@ export function saveGame(state: GameState): void {
 
 /** Fills in fields added since a save was written, so older careers keep working. */
 function upgradeSave(saved: GameState): GameState {
-  return addLeague(addDeadlines(saved));
+  return addCoachMarket(addLeague(addDeadlines(saved)));
+}
+
+/** Contracts never used to end. Give expired ones a final year to be extended. */
+function addCoachMarket(saved: GameState): GameState {
+  if (saved.candidates) return saved;
+  const school = structuredClone(saved.school);
+  school.headCoach.contractYearsRemaining = Math.max(1, school.headCoach.contractYearsRemaining);
+  school.headCoach.buyout = contractBuyout(school.headCoach);
+  return { ...saved, school, candidates: generateCandidates(school) };
 }
 
 /** Plays out the conference games that saves from before standings never recorded. */

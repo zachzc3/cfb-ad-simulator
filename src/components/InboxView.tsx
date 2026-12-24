@@ -137,6 +137,7 @@ export function InboxView({
                     {msg.choices!.map((choice) => {
                       const cantAfford = Boolean(choice.minCash && cashOnHand < choice.minCash);
                       const tags = summarizeEffects(choice.effects);
+                      if (choice.coachLeaves) tags.push('Coach leaves');
                       return (
                         <button
                           key={choice.id}
@@ -168,7 +169,10 @@ export function InboxView({
                 {needsAction && msg.weeksLeft !== undefined && (
                   <div className="ignored-note">
                     If you don&rsquo;t answer:{' '}
-                    {summarizeEffects(IGNORED_EFFECTS[msg.category]).join(', ')}
+                    {[
+                      ...summarizeEffects(msg.ifIgnored?.effects ?? IGNORED_EFFECTS[msg.category]),
+                      ...(msg.ifIgnored?.coachLeaves ? ['Coach leaves'] : []),
+                    ].join(', ')}
                   </div>
                 )}
 
