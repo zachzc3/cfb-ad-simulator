@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { BoostersView } from './components/BoostersView';
 import { CoachingView } from './components/CoachingView';
+import { ComplianceView } from './components/ComplianceView';
 import { ConferenceView } from './components/ConferenceView';
 import { DashboardView } from './components/DashboardView';
 import { FacilitiesView } from './components/FacilitiesView';
@@ -7,7 +9,6 @@ import { FinancesView } from './components/FinancesView';
 import { FiredView } from './components/FiredView';
 import { InboxView } from './components/InboxView';
 import { NewCareerView } from './components/NewCareerView';
-import { PlaceholderView } from './components/PlaceholderView';
 import { ScheduleView } from './components/ScheduleView';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
@@ -25,33 +26,10 @@ import {
   resolveInboxChoice,
   upgradeFacility,
 } from './engine/state';
+import { holdFundraisingDrive, holdPressConference, type PressLine } from './engine/boosters';
 import { nextPostseasonGame } from './engine/postseason';
 import { clearSave, loadGame, saveGame } from './engine/storage';
 import type { GameState, OfficeTab } from './types/game';
-
-const OFFICE_STUBS: Record<
-  'boosters' | 'compliance',
-  { title: string; description: string; plannedSystems: string[] }
-> = {
-  boosters: {
-    title: 'Boosters & Media',
-    description: 'Manage donor expectations, press conferences, and public perception.',
-    plannedSystems: [
-      'Individual major donor profiles and pet projects',
-      'Media appearances and narrative management',
-      'Fundraising drives during hot streaks',
-    ],
-  },
-  compliance: {
-    title: 'Compliance & Risk',
-    description: 'Stay ahead of audits, recruiting violations, and eligibility crises.',
-    plannedSystems: [
-      'Compliance staffing and internal review budgets',
-      'Investigation response options and penalties',
-      'Academic progress and institutional control tracking',
-    ],
-  },
-};
 
 export function App() {
   const [state, setState] = useState<GameState>(() => {
@@ -110,6 +88,14 @@ export function App() {
 
   const handleUpgradeFacility = (project: FacilityProject) => {
     setState((prev) => upgradeFacility(prev, project));
+  };
+
+  const handleHoldDrive = (target: 'cash' | 'nil') => {
+    setState((prev) => holdFundraisingDrive(prev, target));
+  };
+
+  const handleHoldPress = (line: PressLine) => {
+    setState((prev) => holdPressConference(prev, line));
   };
 
   const handleStartCareer = (schoolId: string) => {
@@ -178,8 +164,15 @@ export function App() {
           <FacilitiesView state={state} onUpgradeFacility={handleUpgradeFacility} />
         )}
         {state.activeTab === 'conference' && <ConferenceView state={state} />}
-        {(state.activeTab === 'boosters' || state.activeTab === 'compliance') && (
-          <PlaceholderView {...OFFICE_STUBS[state.activeTab]} />
+        {state.activeTab === 'boosters' && (
+          <BoostersView state={state} onHoldDrive={handleHoldDrive} onHoldPress={handleHoldPress} />
+        )}
+        {state.activeTab === 'compliance' && (
+          <ComplianceView
+            state={state}
+            onAdjustBudget={handleAdjustBudget}
+            onResolveChoice={handleResolveChoice}
+          />
         )}
       </main>
 

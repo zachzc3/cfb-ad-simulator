@@ -398,33 +398,6 @@ button {
   padding-left: 10px;
 }
 
-.placeholder-card {
-  max-width: 640px;
-  padding: 28px;
-}
-
-.placeholder-tag {
-  display: inline-block;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.7px;
-  color: var(--gold);
-  background: rgba(212, 163, 115, 0.12);
-  border: 1px solid rgba(212, 163, 115, 0.35);
-  border-radius: 999px;
-  padding: 3px 9px;
-  margin-bottom: 12px;
-}
-
-.placeholder-list {
-  margin-top: 14px;
-  padding-left: 18px;
-  color: var(--text-muted);
-  font-size: 13.5px;
-  line-height: 1.7;
-}
-
 /* Phase 2: Decision Inbox, Schedule Table, Matchups, and New Career Modal */
 .page-header-row {
   display: flex;
@@ -1217,4 +1190,30 @@ button {
   .data-table.compact td {
     padding: 10px 8px;
   }
+}
+
+/* Donors, press conferences, and gambles */
+.donor-wish {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  flex: 1;
+}
+
+.donor-wish .status-chip {
+  margin-left: 8px;
+}
+
+.choice-odds {
+  margin: 6px 0 4px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+/* Buttons center their content by default, which misaligns uneven cards */
+.choice-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
 }

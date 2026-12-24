@@ -1,7 +1,5 @@
 import { DollarSign, TrendingUp, Trophy, ShieldCheck } from 'lucide-react';
 import {
-  DEFAULT_COMPLIANCE_STAFFING,
-  auditRisk,
   canAdjustBudget,
   formatCurrency,
 } from '../engine/state';
@@ -13,6 +11,7 @@ import {
   projectBudget,
   projectNil,
 } from '../engine/economy';
+import { ComplianceStaffing } from './ComplianceStaffing';
 import type { GameState } from '../types/game';
 
 interface FinancesViewProps {
@@ -36,7 +35,6 @@ export function FinancesView({
 
   const isNilFocus = mode === 'nil';
   const budgetLocked = isBudgetLocked(state);
-  const risk = auditRisk(state.school);
 
   return (
     <div>
@@ -109,6 +107,10 @@ export function FinancesView({
             <div>
               <dt>Donations ({stakeholders.boosterSupport}% booster support)</dt>
               <dd>{formatCurrency(budget.donations)}</dd>
+            </div>
+            <div>
+              <dt>Major donors</dt>
+              <dd>{formatCurrency(budget.majorGifts)}</dd>
             </div>
             <div>
               <dt>Licensing ({budget.projectedWins.toFixed(1)} projected wins)</dt>
@@ -237,42 +239,7 @@ export function FinancesView({
             </div>
           </div>
 
-          <div className="budget-row" style={{ marginTop: 14 }}>
-            <div>
-              <div style={{ fontWeight: 600, fontSize: 13.5 }}>Compliance Staffing</div>
-              <div className="kpi-hint">
-                Current:{' '}
-                <strong>
-                  {formatCurrency(financials.complianceStaffing ?? DEFAULT_COMPLIANCE_STAFFING)}/yr
-                </strong>{' '}
-                &middot; Standing: <strong>{stakeholders.complianceStanding}%</strong>
-                {risk > 0 && (
-                  <span style={{ color: 'var(--danger)' }}>
-                    {' '}
-                    &middot; {risk}% chance of sanctions at season&rsquo;s end
-                  </span>
-                )}
-              </div>
-            </div>
-            <div className="action-btn-row">
-              <button
-                type="button"
-                className="btn-ghost"
-                disabled={!canAdjustBudget(state, -500_000, 'compliance')}
-                onClick={() => onAdjustBudget(-500_000, 'compliance')}
-              >
-                - $500K
-              </button>
-              <button
-                type="button"
-                className="btn-primary"
-                disabled={!canAdjustBudget(state, 500_000, 'compliance')}
-                onClick={() => onAdjustBudget(500_000, 'compliance')}
-              >
-                + $500K
-              </button>
-            </div>
-          </div>
+          <ComplianceStaffing state={state} onAdjustBudget={onAdjustBudget} />
         </div>
       </div>
     </div>

@@ -2,6 +2,7 @@ import { EVENT_TEMPLATES } from '../data/events';
 import type { CoachCandidate, FacilityProject } from '../data/operations';
 import { CONF_OPPONENTS } from '../data/conferences';
 import { STARTER_SCHOOLS } from '../data/schools';
+import { createDonors, creditNilWish, grantWish, reviewDonors } from './boosters';
 import {
   appointInterim,
   contractBuyout,
@@ -47,7 +48,7 @@ export const MIN_REVENUE_SHARE = 5_000_000;
 export const MAX_CONTRACT_YEARS = 6;
 
 /** Below this standing, the program risks sanctions at each season review. */
-const AUDIT_THRESHOLD = 60;
+export const AUDIT_THRESHOLD = 60;
 /** Below this confidence, the season review escalates the AD's board status. */
 const BOARD_WARNING_LEVEL = 40;
 const BOARD_ULTIMATUM_LEVEL = 15;
@@ -72,6 +73,23 @@ export const IGNORED_EFFECTS: Record<InboxMessage['category'], DecisionEffect> =
   finance: { boardConfidence: -5 },
   conference: { mediaReputation: -3, boardConfidence: -2 },
 };
+
+const COMPLIANCE_HISTORY = 12;
+
+/** Notes any change in compliance standing, newest first, for the Compliance page. */
+function recordCompliance(
+  state: GameState,
+  nextSchool: School,
+  label: string
+): GameState['complianceEvents'] {
+  const change =
+    nextSchool.stakeholders.complianceStanding - state.school.stakeholders.complianceStanding;
+  if (change === 0) return state.complianceEvents;
+  return [{ year: state.clock.year, label, change }, ...state.complianceEvents].slice(
+    0,
+    COMPLIANCE_HISTORY
+  );
+}
 
 export function isPendingDecision(msg: InboxMessage): boolean {
   return Boolean(msg.choices && !msg.resolvedChoiceId && !msg.expired);
@@ -226,6 +244,9 @@ export function createInitialGameState(schoolId?: string, prior?: PriorCareer): 
     activeTab: 'dashboard',
     showNewCareer: false,
     careerStarted: Boolean(schoolId),
+    donors: createDonors(school),
+    outreach: {},
+    complianceEvents: [],
     boardStatus: 'secure',
   };
 }
@@ -327,11 +348,16 @@ export function resolveInboxChoice(
   if (!choice) return state;
   if (choice.minCash && state.school.financials.cashOnHand < choice.minCash) return state;
 
-  const nextSchool = applyDecisionEffects(state.school, choice.effects);
+  const lost = choice.gamble !== undefined && Math.random() * 100 >= choice.gamble.winChance;
+  const nextSchool = applyDecisionEffects(
+    state.school,
+    lost ? choice.gamble!.loseEffects : choice.effects
+  );
+  const outcome = lost ? choice.gamble!.loseText : choice.outcomeText;
   if (choice.coachLeaves) appointInterim(nextSchool);
   const nextInbox = state.inbox.map((m) =>
     m.id === messageId
-      ? { ...m, read: true, urgent: false, resolvedChoiceId: choiceId, resolvedOutcome: choice.outcomeText }
+      ? { ...m, read: true, urgent: false, resolvedChoiceId: choiceId, resolvedOutcome: outcome }
       : m
   );
 
@@ -352,6 +378,7 @@ export function resolveInboxChoice(
     school: nextSchool,
     schedule: nextSchedule,
     inbox: nextInbox,
+    complianceEvents: recordCompliance(state, nextSchool, `${msg.subject}: ${choice.label}`),
     log: [entry, ...state.log].slice(0, 60),
   };
 }
@@ -474,6 +501,79 @@ function createOfferMessage(school: School, clock: GameState['clock']): InboxMes
   });
 }
 
+/** A failed audit opens a case. The AD picks how to respond. */
+function createInvestigationMessage(
+  school: School,
+  revenue: number,
+  clock: GameState['clock']
+): InboxMessage {
+  const share = (rate: number) => Math.round((revenue * rate) / 100_000) * 100_000;
+  const fullPenalty: DecisionEffect = {
+    cashOnHand: -share(0.05),
+    prestige: -5,
+    boardConfidence: -12,
+    fanMorale: -5,
+    complianceStanding: 10,
+  };
+  const winChance = clamp(25 + school.stakeholders.complianceStanding * 0.6, 25, 60);
+  return {
+    id: `investigation-${clock.year}`,
+    from: 'Naomi Patel',
+    role: 'Director of Compliance',
+    subject: 'Investigators Have Opened a Case',
+    body: `Our audit turned up violations and the case is now formal. Decide how we respond. After this, raise compliance standing to ${AUDIT_THRESHOLD}% or higher to avoid another one.`,
+    week: clock.week,
+    year: clock.year,
+    category: 'compliance',
+    urgent: true,
+    read: false,
+    weeksLeft: 2,
+    choices: [
+      {
+        id: 'cooperate',
+        label: 'Cooperate fully',
+        description: 'Open the books and accept a reduced fine.',
+        outcomeText: 'Investigators credited our cooperation and closed the case with a reduced fine.',
+        effects: {
+          cashOnHand: -share(0.025),
+          prestige: -2,
+          boardConfidence: -5,
+          complianceStanding: 20,
+        },
+      },
+      {
+        id: 'self-punish',
+        label: 'Punish ourselves first',
+        description: 'Give up NIL money and take the public hit, but keep our cash.',
+        outcomeText: 'The self-imposed penalties were accepted. The roster will feel it.',
+        effects: {
+          nilCollectivePool: -Math.round(school.financials.nilCollectivePool * 0.4),
+          prestige: -1,
+          fanMorale: -7,
+          boosterSupport: -5,
+          complianceStanding: 18,
+        },
+      },
+      {
+        id: 'fight',
+        label: 'Fight the charges',
+        description: 'Win and walk away nearly clean. Lose and take the full penalty.',
+        outcomeText: 'We won. The case was dismissed and the Board is impressed.',
+        effects: { boardConfidence: 4, complianceStanding: 5 },
+        gamble: {
+          winChance,
+          loseEffects: fullPenalty,
+          loseText: 'We lost, and investigators imposed the full penalty.',
+        },
+      },
+    ],
+    ifIgnored: {
+      effects: { ...fullPenalty, boardConfidence: -15 },
+      outcomeText: 'We never responded, so investigators imposed the full penalty.',
+    },
+  };
+}
+
 /** Closes open decisions about a coach who is no longer here. */
 function closeMootDecisions(inbox: InboxMessage[], coachName: string): InboxMessage[] {
   return inbox.map((msg) =>
@@ -554,6 +654,7 @@ export function advanceWeek(state: GameState): GameState {
     : lapse.school;
   let nextLeague = state.league;
   let nextCandidates = state.candidates;
+  let nextDonors = state.donors;
   let nextPostseason = postseasonStep?.postseason ?? state.postseason;
   let nextBoardStatus = state.boardStatus;
   let fired: GameState['fired'];
@@ -672,6 +773,7 @@ export function advanceWeek(state: GameState): GameState {
       clock: state.clock,
       history: state.history,
       postseason: nextPostseason,
+      donors: state.donors,
     });
     const netCash = budget.net;
     const nil = projectNil(nextSchool);
@@ -732,30 +834,8 @@ export function advanceWeek(state: GameState): GameState {
     });
 
     if (Math.random() * 100 < auditRisk(nextSchool)) {
-      const fine = Math.round(budget.revenue * 0.04);
-      nextSchool.financials.cashOnHand -= fine;
-      nextSchool.prestige = clamp(nextSchool.prestige - 4, 20, 99);
-      nextSchool.stakeholders.boardConfidence = clamp(
-        nextSchool.stakeholders.boardConfidence - 12,
-        0,
-        100
-      );
-      nextSchool.stakeholders.complianceStanding = clamp(
-        nextSchool.stakeholders.complianceStanding + 15,
-        0,
-        100
-      );
-      nextInbox = [
-        reviewMessage('sanctions', {
-          from: 'Naomi Patel',
-          role: 'Director of Compliance',
-          subject: 'Audit Findings: Program Sanctioned',
-          body: `Investigators found systemic failures. We were fined ${formatCurrency(fine)}, our prestige took a hit, and the Board is furious. Raise compliance standing to ${AUDIT_THRESHOLD}% or higher to end the risk.`,
-          category: 'compliance',
-        }),
-        ...nextInbox,
-      ];
-      newLogs.push(`${state.clock.year} Sanctions: fined ${formatCurrency(fine)} after a failed audit.`);
+      nextInbox = [createInvestigationMessage(nextSchool, budget.revenue, nextClock), ...nextInbox];
+      newLogs.push(`${state.clock.year} Compliance: investigators opened a case.`);
     }
 
     if (nextSchool.financials.cashOnHand < 0) {
@@ -785,6 +865,21 @@ export function advanceWeek(state: GameState): GameState {
       newLogs.push(
         `${state.clock.year} Board ${direction} the win target to ${nextSchool.expectationWins}.`
       );
+    }
+
+    const donorReview = reviewDonors(
+      state.donors,
+      nextSchool,
+      nextSchedule,
+      nextPostseason,
+      diff >= 0
+    );
+    nextDonors = donorReview.donors;
+    if (donorReview.happy.length > 0) {
+      newLogs.push(`${state.clock.year} Donors: pleased ${donorReview.happy.join(', ')}.`);
+    }
+    if (donorReview.unhappy.length > 0) {
+      newLogs.push(`${state.clock.year} Donors: let down ${donorReview.unhappy.join(', ')}.`);
     }
 
     // The hiring market opens, and this year's coach grows, ages, retires or gets courted
@@ -913,6 +1008,12 @@ export function advanceWeek(state: GameState): GameState {
     boardStatus: nextBoardStatus,
     fired,
     candidates: nextCandidates,
+    donors: nextDonors,
+    complianceEvents: recordCompliance(
+      state,
+      nextSchool,
+      `Missed deadline: ${lapse.lapsed.find((msg) => msg.category === 'compliance')?.subject ?? 'compliance matter'}`
+    ),
     schedule: nextSchedule,
     league: nextLeague,
     postseason: nextPostseason,
@@ -1020,8 +1121,10 @@ export function hireHeadCoach(state: GameState, candidate: CoachCandidate): Game
   );
 
   const entry = `${state.clock.year} ${formatPhase(state.clock.phase)}, Wk ${state.clock.week}: ${buyoutCost > 0 ? `Bought out ${oldCoach.name} (${formatCurrency(buyoutCost)})` : `Replaced ${oldCoach.name}`} and hired ${candidate.name} (${candidate.archetype}, OVR ${candidate.overall}).`;
+  const donors = grantWish(state.donors, nextSchool, (wish) => wish.kind === 'coach');
   return {
     ...state,
+    donors,
     school: nextSchool,
     inbox: closeMootDecisions(state.inbox, candidate.name),
     candidates: state.candidates.filter((c) => c.id !== candidate.id),
@@ -1044,8 +1147,10 @@ export function allocateCashToNil(state: GameState, amount: number): GameState {
   );
 
   const entry = `${state.clock.year} ${formatPhase(state.clock.phase)}, Wk ${state.clock.week}: Allocated ${formatCurrency(amount)} from cash reserves to NIL Collective.`;
+  const donors = creditNilWish(state.donors, nextSchool, amount);
   return {
     ...state,
+    donors,
     school: nextSchool,
     schedule: refreshScheduleProbabilities(nextSchool, state.schedule),
     log: [entry, ...state.log].slice(0, 60),
@@ -1098,6 +1203,11 @@ export function adjustOperatingBudget(
   const entry = `${state.clock.year} ${formatPhase(state.clock.phase)}, Wk ${state.clock.week}: Adjusted ${target === 'nil' ? 'Revenue Share Cap' : 'Compliance Staffing'} by ${deltaExpenses > 0 ? '+' : ''}${formatCurrency(deltaExpenses)}/yr.`;
   return {
     ...state,
+    complianceEvents: recordCompliance(
+      state,
+      nextSchool,
+      `${deltaExpenses > 0 ? 'Added' : 'Cut'} compliance staff`
+    ),
     school: nextSchool,
     schedule: refreshScheduleProbabilities(nextSchool, state.schedule),
     log: [entry, ...state.log].slice(0, 60),
@@ -1135,8 +1245,15 @@ export function upgradeFacility(state: GameState, project: FacilityProject): Gam
   }
 
   const entry = `${state.clock.year} ${formatPhase(state.clock.phase)}, Wk ${state.clock.week}: Completed ${project.label} (${formatCurrency(project.cost)}).`;
+  const donors = grantWish(
+    state.donors,
+    nextSchool,
+    (wish) => wish.kind === 'facility' && wish.facilityKey === project.key
+  );
   return {
     ...state,
+    donors,
+    complianceEvents: recordCompliance(state, nextSchool, `Built ${project.label}`),
     school: nextSchool,
     schedule: refreshScheduleProbabilities(nextSchool, state.schedule),
     log: [entry, ...state.log].slice(0, 60),
