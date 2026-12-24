@@ -1,0 +1,81 @@
+import { STARTER_SCHOOLS } from '../data/schools';
+import { computeTeamRating, formatCurrency } from '../engine/state';
+import type { Firing } from '../types/game';
+
+interface FiredViewProps {
+  firing: Firing;
+  onAcceptOffer: (schoolId: string) => void;
+  onNewCareer: () => void;
+}
+
+export function FiredView({ firing, onAcceptOffer, onNewCareer }: FiredViewProps) {
+  const offers = STARTER_SCHOOLS.filter((s) => firing.offerSchoolIds.includes(s.id));
+
+  return (
+    <div className="career-overlay">
+      <div className="career-modal" role="dialog" aria-modal="true" aria-labelledby="fired-title">
+        <div className="career-head">
+          <div>
+            <h1 id="fired-title" className="page-title">
+              {firing.schoolName} Fired You
+            </h1>
+            <p className="page-subtitle">
+              The Board gave you a final notice, and a {firing.wins}-{firing.losses} season in{' '}
+              {firing.year} wasn&rsquo;t enough.{' '}
+              {offers.length > 0
+                ? 'Smaller programs still want you. Your career record comes with you.'
+                : 'No other program is calling. This career is over.'}
+            </p>
+          </div>
+        </div>
+
+        {offers.length > 0 && (
+          <div className="school-grid">
+            {offers.map((school) => (
+              <div key={school.id} className="school-card">
+                <div className="school-archetype">{school.archetype}</div>
+                <div className="school-card-name">
+                  {school.name} {school.mascot}
+                </div>
+                <p className="school-tagline" style={{ marginTop: 8 }}>
+                  {school.tagline}
+                </p>
+                <div className="school-stats">
+                  <div>
+                    <span>Team OVR</span>
+                    <strong>{computeTeamRating(school)}</strong>
+                  </div>
+                  <div>
+                    <span>Cash</span>
+                    <strong>{formatCurrency(school.financials.cashOnHand)}</strong>
+                  </div>
+                  <div>
+                    <span>Win Target</span>
+                    <strong>{school.expectationWins} W</strong>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  style={{ width: '100%', justifyContent: 'center', marginTop: 14 }}
+                  onClick={() => onAcceptOffer(school.id)}
+                >
+                  Accept Offer
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <button
+          type="button"
+          className={offers.length > 0 ? 'btn-ghost' : 'btn-primary'}
+          style={{ marginTop: 18 }}
+          onClick={onNewCareer}
+        >
+          Start a New Career
+        </button>
+      </div>
+    </div>
+  );
+}

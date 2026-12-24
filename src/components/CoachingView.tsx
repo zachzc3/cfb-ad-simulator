@@ -1,6 +1,6 @@
 import { UserCheck, Flame, DollarSign } from 'lucide-react';
 import { COACH_CANDIDATE_POOL, type CoachCandidate } from '../data/operations';
-import { formatCurrency } from '../engine/state';
+import { canExtendCoach, formatCurrency } from '../engine/state';
 import type { GameState } from '../types/game';
 
 interface CoachingViewProps {
@@ -14,6 +14,8 @@ export function CoachingView({ state, onExtendCoach, onHireCoach }: CoachingView
   const coach = school.headCoach;
   const canAffordBuyout = school.financials.cashOnHand >= coach.buyout;
   const raiseAmount = Math.max(250_000, Math.round(coach.annualSalary * 0.12));
+
+  const canExtend = canExtendCoach(state, 2);
 
   const candidates = COACH_CANDIDATE_POOL.filter((c) => c.name !== coach.name);
 
@@ -69,11 +71,19 @@ export function CoachingView({ state, onExtendCoach, onHireCoach }: CoachingView
             <button
               type="button"
               className="btn-primary"
+              disabled={!canExtend}
               onClick={() => onExtendCoach(2, raiseAmount)}
             >
               <UserCheck size={15} />
               Extend +2 yrs (+{formatCurrency(raiseAmount)}/yr)
             </button>
+            {!canExtend && (
+              <div className="kpi-hint">
+                {coach.lastExtensionYear === state.clock.year
+                  ? 'Already signed a deal this year.'
+                  : 'Contract is already near the 6-year limit.'}
+              </div>
+            )}
           </div>
         </div>
 

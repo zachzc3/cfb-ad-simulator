@@ -35,6 +35,7 @@ export interface HeadCoach {
   contractYearsRemaining: number;
   buyout: number;
   hotSeat: number; // 0-100 (100 = about to be fired)
+  lastExtensionYear?: number; // season of the latest deal; one new deal per year
 }
 
 export interface Financials {
@@ -45,6 +46,7 @@ export interface Financials {
   nilCollectivePool: number;
   revenueShareCap: number;
   debtService: number;
+  complianceStaffing?: number; // annual spend; see DEFAULT_COMPLIANCE_STAFFING
 }
 
 export interface Facilities {
@@ -134,6 +136,8 @@ export interface InboxMessage {
   choices?: DecisionChoice[];
   resolvedChoiceId?: string;
   resolvedOutcome?: string;
+  weeksLeft?: number; // calendar advances left before the decision lapses
+  expired?: boolean;
 }
 
 export interface ScheduledGame {
@@ -153,6 +157,7 @@ export interface ScheduledGame {
 
 export interface SeasonSummary {
   year: number;
+  schoolName?: string;
   wins: number;
   losses: number;
   confWins: number;
@@ -169,6 +174,16 @@ export interface GameClock {
   phase: SeasonPhase;
 }
 
+export type BoardStatus = 'secure' | 'warning' | 'ultimatum';
+
+export interface Firing {
+  year: number;
+  schoolName: string;
+  wins: number;
+  losses: number;
+  offerSchoolIds: string[];
+}
+
 export interface GameState {
   version: number;
   adName: string;
@@ -181,4 +196,7 @@ export interface GameState {
   log: string[];
   activeTab: OfficeTab;
   showNewCareer: boolean;
+  careerStarted: boolean;
+  boardStatus: BoardStatus;
+  fired?: Firing;
 }

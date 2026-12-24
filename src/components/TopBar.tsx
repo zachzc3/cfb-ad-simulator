@@ -1,4 +1,4 @@
-import { ChevronRight, RefreshCw } from 'lucide-react';
+import { ChevronRight, Menu, RefreshCw } from 'lucide-react';
 import { formatPhase } from '../engine/state';
 import type { GameClock, School } from '../types/game';
 
@@ -7,9 +7,22 @@ interface TopBarProps {
   clock: GameClock;
   onAdvanceWeek: () => void;
   onNewCareer: () => void;
+  expiringCount: number;
+  unreadCount: number;
+  menuOpen: boolean;
+  onToggleMenu: () => void;
 }
 
-export function TopBar({ school, clock, onAdvanceWeek, onNewCareer }: TopBarProps) {
+export function TopBar({
+  school,
+  clock,
+  onAdvanceWeek,
+  onNewCareer,
+  expiringCount,
+  unreadCount,
+  menuOpen,
+  onToggleMenu,
+}: TopBarProps) {
   const initials = school.name
     .split(' ')
     .map((word) => word[0])
@@ -22,6 +35,18 @@ export function TopBar({ school, clock, onAdvanceWeek, onNewCareer }: TopBarProp
 
   return (
     <header className="topbar">
+      <button
+        type="button"
+        className="btn-ghost menu-toggle"
+        aria-label={unreadCount > 0 ? `Menu, ${unreadCount} inbox items` : 'Menu'}
+        aria-expanded={menuOpen}
+        aria-controls="office-menu"
+        onClick={onToggleMenu}
+      >
+        <Menu size={18} />
+        {unreadCount > 0 && <span className="menu-dot" />}
+      </button>
+
       <div className="school-pill">
         <div className="school-crest" style={{ background: school.primaryColor }}>
           {initials}
@@ -45,13 +70,18 @@ export function TopBar({ school, clock, onAdvanceWeek, onNewCareer }: TopBarProp
           <span>Week {clock.week}</span>
         </div>
 
-        <button type="button" className="btn-ghost" onClick={onNewCareer} title="Start a new career">
+        <button type="button" className="btn-ghost" onClick={onNewCareer} title="Start a new career" aria-label="New Career">
           <RefreshCw size={14} />
-          New Career
+          <span className="btn-text">New Career</span>
         </button>
 
         <button type="button" className="btn-primary" onClick={onAdvanceWeek}>
           {advanceLabel}
+          {expiringCount > 0 && (
+            <span className="expiring-tag" title="Unanswered decisions that lapse if you advance">
+              {expiringCount} due
+            </span>
+          )}
           <ChevronRight size={15} />
         </button>
       </div>

@@ -1,13 +1,17 @@
 import { X } from 'lucide-react';
+import { useState } from 'react';
 import { STARTER_SCHOOLS } from '../data/schools';
 import { computeTeamRating, formatCurrency } from '../engine/state';
 
 interface NewCareerViewProps {
   onSelectSchool: (schoolId: string) => void;
   onClose?: () => void;
+  /** Describes the career in progress that a new one would erase. */
+  replacing?: string;
 }
 
-export function NewCareerView({ onSelectSchool, onClose }: NewCareerViewProps) {
+export function NewCareerView({ onSelectSchool, onClose, replacing }: NewCareerViewProps) {
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
   return (
     <div className="career-overlay">
       <div className="career-modal">
@@ -80,14 +84,39 @@ export function NewCareerView({ onSelectSchool, onClose }: NewCareerViewProps) {
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  className="btn-primary"
-                  style={{ width: '100%', justifyContent: 'center', marginTop: 14 }}
-                  onClick={() => onSelectSchool(school.id)}
-                >
-                  Take the Job
-                </button>
+                {confirmingId === school.id ? (
+                  <div className="confirm-box" role="alert">
+                    <p>This permanently erases your current career ({replacing}).</p>
+                    <div className="action-btn-row">
+                      <button
+                        type="button"
+                        className="btn-danger"
+                        onClick={() => onSelectSchool(school.id)}
+                      >
+                        Erase and start
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        autoFocus
+                        onClick={onClose}
+                      >
+                        Keep playing
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    style={{ width: '100%', justifyContent: 'center', marginTop: 14 }}
+                    onClick={() =>
+                      replacing ? setConfirmingId(school.id) : onSelectSchool(school.id)
+                    }
+                  >
+                    Take the Job
+                  </button>
+                )}
               </div>
             );
           })}

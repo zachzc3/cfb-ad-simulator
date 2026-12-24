@@ -36,10 +36,11 @@ const NAV_ITEMS: NavItem[] = [
 interface SidebarProps {
   activeTab: OfficeTab;
   unreadCount: number;
+  open: boolean;
   onSelect: (tab: OfficeTab) => void;
 }
 
-export function Sidebar({ activeTab, unreadCount, onSelect }: SidebarProps) {
+export function Sidebar({ activeTab, unreadCount, open, onSelect }: SidebarProps) {
   const renderGroup = (section: NavItem['section'], label: string) => (
     <>
       <div className="nav-section-label">{label}</div>
@@ -64,7 +65,7 @@ export function Sidebar({ activeTab, unreadCount, onSelect }: SidebarProps) {
   );
 
   return (
-    <aside className="sidebar">
+    <aside id="office-menu" className={`sidebar${open ? ' open' : ''}`}>
       <div className="brand">
         <div className="brand-mark">AD</div>
         <div>

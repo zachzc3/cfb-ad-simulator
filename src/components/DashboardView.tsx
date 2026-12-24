@@ -1,5 +1,5 @@
 import { ArrowRight, DollarSign, Shield, Trophy, Users } from 'lucide-react';
-import { computeTeamRating, formatCurrency } from '../engine/state';
+import { computeTeamRating, formatCurrency, isPendingDecision } from '../engine/state';
 import type { GameState, OfficeTab } from '../types/game';
 
 interface DashboardViewProps {
@@ -10,7 +10,10 @@ interface DashboardViewProps {
 export function DashboardView({ state, onNavigate }: DashboardViewProps) {
   const { school, inbox, log, schedule, clock } = state;
   const netProjection = school.financials.revenueProjected - school.financials.expensesProjected;
-  const pendingDecisions = inbox.filter((m) => m.choices && !m.resolvedChoiceId).length;
+  const pendingDecisions = inbox.filter(isPendingDecision).length;
+  const priorityInbox = [...inbox]
+    .sort((a, b) => Number(isPendingDecision(b)) - Number(isPendingDecision(a)))
+    .slice(0, 3);
   const nextGame = schedule.find((g) => !g.played);
   const lastGame = [...schedule].reverse().find((g) => g.played);
   const teamRating = computeTeamRating(school);
@@ -41,6 +44,17 @@ export function DashboardView({ state, onNavigate }: DashboardViewProps) {
           </button>
         )}
       </div>
+
+      {state.boardStatus !== 'secure' && (
+        <div className={`board-banner ${state.boardStatus}`} role="status">
+          <strong>
+            {state.boardStatus === 'ultimatum' ? 'Final notice from the Board.' : 'Board warning.'}
+          </strong>{' '}
+          {state.boardStatus === 'ultimatum'
+            ? `Win ${school.expectationWins} games or get Board confidence to 40% by season’s end, or you’re fired.`
+            : 'Get Board confidence to 40% by season’s end, or you’ll be on a final notice.'}
+        </div>
+      )}
 
       <div className="kpi-grid">
         <div className="card">
@@ -149,7 +163,7 @@ export function DashboardView({ state, onNavigate }: DashboardViewProps) {
             </button>
           </div>
           <div className="inbox-list">
-            {inbox.slice(0, 3).map((msg) => (
+            {priorityInbox.map((msg) => (
               <div
                 key={msg.id}
                 className={`inbox-item${msg.urgent && !msg.resolvedChoiceId ? ' urgent' : ''}`}
