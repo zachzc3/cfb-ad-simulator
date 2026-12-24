@@ -1,14 +1,25 @@
-import type { GameState } from '../types/game';
+import type { GameClock, GameState } from '../types/game';
 import { createDonors } from './boosters';
 import { contractBuyout, generateCandidates } from './coaches';
 import { createLeague, playLeagueWeek } from './league';
 import { SAVE_VERSION, isPendingDecision } from './state';
 
-const STORAGE_KEY = 'cfb-ad-simulator-save';
+export const SLOTS = [1, 2, 3] as const;
+export type SlotId = (typeof SLOTS)[number];
 
-export function saveGame(state: GameState): void {
+const STORAGE_KEY = 'cfb-ad-simulator-save';
+const ACTIVE_SLOT_KEY = 'cfb-ad-simulator-active-slot';
+
+/** Slot 1 keeps the key used before slots existed, so older careers stay where they are. */
+function slotKey(slot: SlotId): string {
+  return slot === 1 ? STORAGE_KEY : `${STORAGE_KEY}-${slot}`;
+}
+
+/** Saves a career. A game with no school chosen yet is never written over a slot. */
+export function saveGame(state: GameState, slot: SlotId): void {
+  if (!state.careerStarted) return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(slotKey(slot), JSON.stringify(state));
   } catch {
     // Ignore storage quota or privacy mode errors in scaffold
   }
@@ -67,9 +78,9 @@ function addDeadlines(saved: GameState): GameState {
   };
 }
 
-export function loadGame(): GameState | null {
+export function loadGame(slot: SlotId): GameState | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(slotKey(slot));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as GameState;
     if (parsed.version !== SAVE_VERSION) return null;
@@ -79,10 +90,70 @@ export function loadGame(): GameState | null {
   }
 }
 
-export function clearSave(): void {
+export function clearSave(slot: SlotId): void {
   try {
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(slotKey(slot));
   } catch {
     // Ignore
+  }
+}
+
+export function loadActiveSlot(): SlotId {
+  try {
+    const saved = Number(localStorage.getItem(ACTIVE_SLOT_KEY));
+    return SLOTS.find((slot) => slot === saved) ?? 1;
+  } catch {
+    return 1;
+  }
+}
+
+export function saveActiveSlot(slot: SlotId): void {
+  try {
+    localStorage.setItem(ACTIVE_SLOT_KEY, String(slot));
+  } catch {
+    // Ignore
+  }
+}
+
+export interface CareerSummary {
+  schoolName: string;
+  color: string;
+  clock: GameClock;
+  wins: number;
+  losses: number;
+  fired: boolean;
+}
+
+export type SlotContents =
+  | { status: 'empty' }
+  | { status: 'unreadable' }
+  | { status: 'career'; career: CareerSummary };
+
+export function summarizeCareer({ school, clock, history, fired }: GameState): CareerSummary {
+  // Once a season closes, its record is already in the history.
+  const seasons = history.some((season) => season.year === clock.year)
+    ? history
+    : [...history, school.record];
+  return {
+    schoolName: `${school.name} ${school.mascot}`,
+    color: school.primaryColor,
+    clock,
+    wins: seasons.reduce((total, season) => total + season.wins, 0),
+    losses: seasons.reduce((total, season) => total + season.losses, 0),
+    fired: Boolean(fired),
+  };
+}
+
+export function readSlot(slot: SlotId): SlotContents {
+  const state = loadGame(slot);
+  if (state) {
+    return state.careerStarted
+      ? { status: 'career', career: summarizeCareer(state) }
+      : { status: 'empty' };
+  }
+  try {
+    return { status: localStorage.getItem(slotKey(slot)) ? 'unreadable' : 'empty' };
+  } catch {
+    return { status: 'empty' };
   }
 }

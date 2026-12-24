@@ -276,7 +276,8 @@ export interface GameState {
   seenEventIds: string[];
   log: string[];
   activeTab: OfficeTab;
-  showNewCareer: boolean;
+  /** Only in saves from before save slots. */
+  showNewCareer?: boolean;
   careerStarted: boolean;
   donors: Donor[];
   outreach: Outreach;
