@@ -28,17 +28,30 @@ npm run typecheck
 npm run build
 ```
 
+## Tests
+
+```bash
+npm test
+```
+
+The tests in `tests/` cover finances, coaches, the season and postseason, donors, compliance, old saves, ten-season careers, and every page rendering. Randomness is seeded, so results are repeatable.
+
+They run on every pull request, and again before each publish. If one fails, the site is not updated.
+
+When a release adds a field to the saved game, add it to `ADDED_FIELDS` in `tests/saves.test.ts`.
+
 ## Project Structure
 
 ```
 src/
-├── components/   # Sidebar, TopBar, DashboardView, PlaceholderView
+├── components/   # Sidebar, TopBar, and one view per office
 ├── data/         # Starter schools & future JSON/TS datasets
 ├── engine/       # Pure game-state transitions & save/load helpers
 ├── types/        # Core TypeScript domain models
 ├── App.tsx       # Main shell & view routing
 ├── index.css     # Theme tokens & layout styles
 └── main.tsx      # Entry point
+tests/            # Automated tests (Vitest)
 ```
 
 ## Planned Areas to Expand
