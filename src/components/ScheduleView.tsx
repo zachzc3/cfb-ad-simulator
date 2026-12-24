@@ -86,6 +86,7 @@ export function ScheduleView({ state }: ScheduleViewProps) {
             <thead>
               <tr>
                 <th>Year</th>
+                <th>School</th>
                 <th>Record</th>
                 <th>Conf</th>
                 <th>Target</th>
@@ -98,6 +99,7 @@ export function ScheduleView({ state }: ScheduleViewProps) {
               {history.map((s) => (
                 <tr key={s.year}>
                   <td className="mono">{s.year}</td>
+                  <td>{s.schoolName ?? state.school.name}</td>
                   <td className="mono">
                     {s.wins}-{s.losses}
                   </td>

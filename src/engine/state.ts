@@ -2,6 +2,7 @@ import { EVENT_TEMPLATES } from '../data/events';
 import type { CoachCandidate, FacilityProject } from '../data/operations';
 import { STARTER_SCHOOLS } from '../data/schools';
 import type {
+  BoardStatus,
   DecisionEffect,
   GameState,
   InboxMessage,
@@ -12,6 +13,33 @@ import type {
 } from '../types/game';
 
 export const SAVE_VERSION = 2;
+
+export const DEFAULT_COMPLIANCE_STAFFING = 2_000_000;
+export const MIN_COMPLIANCE_STAFFING = 500_000;
+export const MAX_COMPLIANCE_STAFFING = 4_000_000;
+export const MIN_REVENUE_SHARE = 5_000_000;
+export const MAX_CONTRACT_YEARS = 6;
+
+/** Below this standing, the program risks sanctions at each season review. */
+const AUDIT_THRESHOLD = 60;
+/** Below this confidence, the season review escalates the AD's board status. */
+const BOARD_WARNING_LEVEL = 40;
+const BOARD_ULTIMATUM_LEVEL = 15;
+
+/** What happens when a decision's deadline passes without an answer. */
+export const IGNORED_EFFECTS: Record<InboxMessage['category'], DecisionEffect> = {
+  nil: { fanMorale: -6, boosterSupport: -5, coachHotSeat: 4 },
+  compliance: { complianceStanding: -12, boardConfidence: -4 },
+  coach: { coachHotSeat: 6, mediaReputation: -3, boardConfidence: -2 },
+  booster: { boosterSupport: -7, boardConfidence: -2 },
+  media: { mediaReputation: -5, fanMorale: -3 },
+  finance: { boardConfidence: -5 },
+  conference: { mediaReputation: -3, boardConfidence: -2 },
+};
+
+export function isPendingDecision(msg: InboxMessage): boolean {
+  return Boolean(msg.choices && !msg.resolvedChoiceId && !msg.expired);
+}
 
 const NON_CONF_OPPONENTS = [
   { name: 'Appalachian Valley', mascot: 'Mountaineers', ratingDelta: -16 },
@@ -172,6 +200,7 @@ function createEventMessage(
     urgent: picked.urgent,
     read: false,
     choices: picked.choices,
+    weeksLeft: picked.urgent ? 2 : 3,
   };
 }
 
@@ -193,11 +222,17 @@ function createInitialInbox(school: School, year: number): InboxMessage[] {
   return firstEvent ? [firstEvent, welcome] : [welcome];
 }
 
-export function createInitialGameState(schoolId?: string): GameState {
+interface PriorCareer {
+  year: number;
+  history: SeasonSummary[];
+  log: string[];
+}
+
+export function createInitialGameState(schoolId?: string, prior?: PriorCareer): GameState {
   const template =
     STARTER_SCHOOLS.find((s) => s.id === schoolId) ?? STARTER_SCHOOLS[0];
   const school = structuredClone(template);
-  const year = 2026;
+  const year = prior?.year ?? 2026;
   const inbox = createInitialInbox(school, year);
   const seenEventIds = inbox
     .map((m) => m.eventTemplateId)
@@ -213,14 +248,17 @@ export function createInitialGameState(schoolId?: string): GameState {
     },
     school,
     schedule: generateSchedule(school),
-    history: [],
+    history: prior?.history ?? [],
     inbox,
     seenEventIds,
     log: [
       `${year} Offseason, Wk 1: Named Athletic Director of ${school.name} (${school.archetype}).`,
-    ],
+      ...(prior?.log ?? []),
+    ].slice(0, 60),
     activeTab: 'dashboard',
     showNewCareer: false,
+    careerStarted: Boolean(schoolId),
+    boardStatus: 'secure',
   };
 }
 
@@ -300,7 +338,9 @@ export function applyDecisionEffects(school: School, effects: DecisionEffect): S
     );
   }
   if (effects.annualSalary) {
-    next.headCoach.annualSalary = Math.max(500_000, next.headCoach.annualSalary + effects.annualSalary);
+    const previousSalary = next.headCoach.annualSalary;
+    next.headCoach.annualSalary = Math.max(500_000, previousSalary + effects.annualSalary);
+    next.financials.expensesProjected += next.headCoach.annualSalary - previousSalary;
     next.headCoach.buyout = Math.round(next.headCoach.annualSalary * Math.max(1, next.headCoach.contractYearsRemaining) * 0.7);
   }
 
@@ -313,9 +353,9 @@ export function resolveInboxChoice(
   choiceId: string
 ): GameState {
   const msg = state.inbox.find((m) => m.id === messageId);
-  if (!msg || !msg.choices || msg.resolvedChoiceId) return state;
+  if (!msg || !isPendingDecision(msg)) return state;
 
-  const choice = msg.choices.find((c) => c.id === choiceId);
+  const choice = msg.choices?.find((c) => c.id === choiceId);
   if (!choice) return state;
   if (choice.minCash && state.school.financials.cashOnHand < choice.minCash) return state;
 
@@ -391,13 +431,84 @@ function simulateScore(won: boolean, teamRating: number, oppRating: number): [nu
   return won ? [baseWinner, loserScore] : [loserScore, baseWinner];
 }
 
+/** Counts down decision deadlines and applies the cost of any that lapse. */
+function lapseDecisions(
+  school: School,
+  inbox: InboxMessage[]
+): { school: School; inbox: InboxMessage[]; lapsed: InboxMessage[] } {
+  let nextSchool = school;
+  const lapsed: InboxMessage[] = [];
+  const nextInbox = inbox.map((msg) => {
+    if (!isPendingDecision(msg) || msg.weeksLeft === undefined) return msg;
+    if (msg.weeksLeft > 1) return { ...msg, weeksLeft: msg.weeksLeft - 1 };
+    nextSchool = applyDecisionEffects(nextSchool, IGNORED_EFFECTS[msg.category]);
+    lapsed.push(msg);
+    return {
+      ...msg,
+      weeksLeft: 0,
+      expired: true,
+      urgent: false,
+      read: true,
+      resolvedOutcome: 'You never answered, and people noticed.',
+    };
+  });
+  return { school: nextSchool, inbox: nextInbox, lapsed };
+}
+
+/** Percent chance of sanctions at the season review. */
+export function auditRisk(school: School): number {
+  const gap = AUDIT_THRESHOLD - school.stakeholders.complianceStanding;
+  return clamp((gap / AUDIT_THRESHOLD) * 100, 0, 100);
+}
+
+/**
+ * Season-end job review. Low confidence escalates one step a year, from warning
+ * to ultimatum to firing. Hitting the win target survives an ultimatum.
+ */
+function reviewBoardStatus(
+  current: BoardStatus,
+  confidence: number,
+  metWinTarget: boolean
+): BoardStatus | 'fired' {
+  if (confidence >= BOARD_WARNING_LEVEL) return 'secure';
+  if (current === 'ultimatum') return metWinTarget ? 'warning' : 'fired';
+  if (current === 'warning' || confidence < BOARD_ULTIMATUM_LEVEL) return 'ultimatum';
+  return 'warning';
+}
+
+/** Up to two smaller programs willing to hire an AD fired from this school. */
+function findJobOffers(schoolId: string): string[] {
+  const current = STARTER_SCHOOLS.find((s) => s.id === schoolId);
+  if (!current) return [];
+  return STARTER_SCHOOLS.filter((s) => s.prestige < current.prestige)
+    .sort((a, b) => b.prestige - a.prestige)
+    .slice(0, 2)
+    .map((s) => s.id);
+}
+
+export function acceptJobOffer(state: GameState, schoolId: string): GameState {
+  if (!state.fired?.offerSchoolIds.includes(schoolId)) return state;
+  return createInitialGameState(schoolId, {
+    year: state.fired.year + 1,
+    history: state.history,
+    log: state.log,
+  });
+}
+
 export function advanceWeek(state: GameState): GameState {
+  if (state.fired) return state;
   const nextClock = getNextClock(state);
-  let nextSchool = structuredClone(state.school);
+  const lapse = lapseDecisions(structuredClone(state.school), state.inbox);
+  const nextSchool = lapse.school;
+  let nextBoardStatus = state.boardStatus;
+  let fired: GameState['fired'];
   let nextSchedule = [...state.schedule];
   let nextHistory = [...state.history];
-  const newLogs: string[] = [];
-  let nextInbox = [...state.inbox];
+  const newLogs = lapse.lapsed.map(
+    (msg) =>
+      `${state.clock.year} ${formatPhase(state.clock.phase)}, Wk ${state.clock.week}: Missed the deadline on "${msg.subject}".`
+  );
+  let nextInbox = lapse.inbox;
   let nextSeen = [...state.seenEventIds];
 
   // If currently in regular season, simulate this week's game before moving clock
@@ -461,6 +572,7 @@ export function advanceWeek(state: GameState): GameState {
 
     const summary: SeasonSummary = {
       year: state.clock.year,
+      schoolName: nextSchool.name,
       wins,
       losses,
       confWins,
@@ -491,6 +603,90 @@ export function advanceWeek(state: GameState): GameState {
     newLogs.push(
       `${state.clock.year} Regular Season Complete: ${wins}-${losses} (Target: ${nextSchool.expectationWins} wins).`
     );
+
+    const reviewMessage = (
+      id: string,
+      message: Pick<InboxMessage, 'from' | 'role' | 'subject' | 'body' | 'category'>
+    ): InboxMessage => ({
+      id: `${id}-${state.clock.year}`,
+      ...message,
+      week: nextClock.week,
+      year: nextClock.year,
+      urgent: true,
+      read: false,
+    });
+
+    if (Math.random() * 100 < auditRisk(nextSchool)) {
+      const fine = Math.round(nextSchool.financials.revenueProjected * 0.04);
+      nextSchool.financials.cashOnHand -= fine;
+      nextSchool.prestige = clamp(nextSchool.prestige - 4, 20, 99);
+      nextSchool.stakeholders.boardConfidence = clamp(
+        nextSchool.stakeholders.boardConfidence - 12,
+        0,
+        100
+      );
+      nextSchool.stakeholders.complianceStanding = clamp(
+        nextSchool.stakeholders.complianceStanding + 15,
+        0,
+        100
+      );
+      nextInbox = [
+        reviewMessage('sanctions', {
+          from: 'Naomi Patel',
+          role: 'Director of Compliance',
+          subject: 'Audit Findings: Program Sanctioned',
+          body: `Investigators found systemic failures. We were fined ${formatCurrency(fine)}, our prestige took a hit, and the Board is furious. Raise compliance standing to ${AUDIT_THRESHOLD}% or higher to end the risk.`,
+          category: 'compliance',
+        }),
+        ...nextInbox,
+      ];
+      newLogs.push(`${state.clock.year} Sanctions: fined ${formatCurrency(fine)} after a failed audit.`);
+    }
+
+    if (nextSchool.financials.cashOnHand < 0) {
+      nextSchool.stakeholders.boardConfidence = clamp(
+        nextSchool.stakeholders.boardConfidence - 20,
+        0,
+        100
+      );
+      newLogs.push(`${state.clock.year} Finances: closed the year in debt. Board confidence fell.`);
+    }
+
+    const review = reviewBoardStatus(
+      state.boardStatus,
+      nextSchool.stakeholders.boardConfidence,
+      diff >= 0
+    );
+    if (review === 'fired') {
+      fired = {
+        year: state.clock.year,
+        schoolName: nextSchool.name,
+        wins,
+        losses,
+        offerSchoolIds: findJobOffers(nextSchool.id),
+      };
+      newLogs.push(`${state.clock.year}: Fired as Athletic Director of ${nextSchool.name}.`);
+    } else {
+      nextBoardStatus = review;
+      if (review !== 'secure') {
+        const isUltimatum = review === 'ultimatum';
+        nextInbox = [
+          reviewMessage(`board-${review}`, {
+            from: 'Arthur Pendelton',
+            role: 'Board of Regents Chair',
+            subject: isUltimatum ? 'Final Notice From the Board' : 'The Board Is Losing Patience',
+            body: isUltimatum
+              ? `This is your last chance. Win at least ${nextSchool.expectationWins} games next season or get Board confidence back to ${BOARD_WARNING_LEVEL}%, or we will replace you.`
+              : `Board confidence is down to ${nextSchool.stakeholders.boardConfidence}%. If it is still under ${BOARD_WARNING_LEVEL}% after next season, you will be on a final notice.`,
+            category: 'finance',
+          }),
+          ...nextInbox,
+        ];
+        newLogs.push(
+          `${state.clock.year} Board Review: ${isUltimatum ? 'final notice issued' : 'formal warning issued'}.`
+        );
+      }
+    }
   }
 
   // Rolling over to a brand new year in Offseason
@@ -515,7 +711,7 @@ export function advanceWeek(state: GameState): GameState {
     phaseChanged ||
     (nextClock.phase === 'regular-season' && (nextClock.week === 4 || nextClock.week === 8));
 
-  if (shouldSpawnEvent) {
+  if (shouldSpawnEvent && !fired) {
     const evt = createEventMessage(nextClock.year, nextClock.week, nextClock.phase, nextSeen);
     if (evt) {
       nextInbox = [evt, ...nextInbox];
@@ -531,6 +727,8 @@ export function advanceWeek(state: GameState): GameState {
     ...state,
     clock: nextClock,
     school: nextSchool,
+    boardStatus: nextBoardStatus,
+    fired,
     schedule: nextSchedule,
     history: nextHistory,
     inbox: nextInbox,
@@ -565,15 +763,25 @@ function refreshScheduleProbabilities(
   );
 }
 
+export function canExtendCoach(state: GameState, yearsAdded: number): boolean {
+  const coach = state.school.headCoach;
+  return (
+    coach.lastExtensionYear !== state.clock.year &&
+    coach.contractYearsRemaining + yearsAdded <= MAX_CONTRACT_YEARS
+  );
+}
+
 export function extendHeadCoach(
   state: GameState,
   yearsAdded: number,
   raiseAmount: number
 ): GameState {
+  if (!canExtendCoach(state, yearsAdded)) return state;
   const nextSchool = structuredClone(state.school);
   const coach = nextSchool.headCoach;
   coach.contractYearsRemaining += yearsAdded;
   coach.annualSalary += raiseAmount;
+  coach.lastExtensionYear = state.clock.year;
   coach.buyout = Math.round(coach.annualSalary * Math.max(1, coach.contractYearsRemaining) * 0.7);
   coach.hotSeat = clamp(coach.hotSeat - 15, 0, 100);
   nextSchool.financials.expensesProjected += raiseAmount;
@@ -604,6 +812,7 @@ export function hireHeadCoach(state: GameState, candidate: CoachCandidate): Game
     contractYearsRemaining: candidate.yearsRequested,
     buyout: Math.round(candidate.annualSalary * candidate.yearsRequested * 0.7),
     hotSeat: 10,
+    lastExtensionYear: state.clock.year,
   };
   nextSchool.stakeholders.boosterSupport = clamp(
     nextSchool.stakeholders.boosterSupport + (candidate.overall >= oldCoach.overall ? 6 : -4),
@@ -647,20 +856,47 @@ export function allocateCashToNil(state: GameState, amount: number): GameState {
   };
 }
 
+/**
+ * Annual allocations are billed when the regular season ends, so they lock at
+ * kickoff. Otherwise a mid-season cut would dodge the bill.
+ */
+export function canAdjustBudget(
+  state: GameState,
+  deltaExpenses: number,
+  target: 'nil' | 'compliance'
+): boolean {
+  if (state.clock.phase === 'regular-season') return false;
+  const { financials } = state.school;
+  if (target === 'nil') {
+    return (
+      financials.revenueShareCap + deltaExpenses >= MIN_REVENUE_SHARE &&
+      financials.nilCollectivePool + nilFromRevenueShare(deltaExpenses) >= 0
+    );
+  }
+  const staffing =
+    (financials.complianceStaffing ?? DEFAULT_COMPLIANCE_STAFFING) + deltaExpenses;
+  return staffing >= MIN_COMPLIANCE_STAFFING && staffing <= MAX_COMPLIANCE_STAFFING;
+}
+
+/** Symmetric, so raising and then cutting the share nets out to nothing. */
+function nilFromRevenueShare(deltaExpenses: number): number {
+  return Math.round(deltaExpenses * 0.5);
+}
+
 export function adjustOperatingBudget(
   state: GameState,
   deltaExpenses: number,
   target: 'nil' | 'compliance'
 ): GameState {
+  if (!canAdjustBudget(state, deltaExpenses, target)) return state;
   const nextSchool = structuredClone(state.school);
   if (target === 'nil') {
-    if (nextSchool.financials.revenueShareCap + deltaExpenses < 5_000_000) return state;
     nextSchool.financials.revenueShareCap += deltaExpenses;
     nextSchool.financials.expensesProjected += deltaExpenses;
-    if (deltaExpenses > 0) {
-      nextSchool.financials.nilCollectivePool += Math.round(deltaExpenses * 0.5);
-    }
+    nextSchool.financials.nilCollectivePool += nilFromRevenueShare(deltaExpenses);
   } else {
+    nextSchool.financials.complianceStaffing =
+      (nextSchool.financials.complianceStaffing ?? DEFAULT_COMPLIANCE_STAFFING) + deltaExpenses;
     nextSchool.financials.expensesProjected += deltaExpenses;
     nextSchool.stakeholders.complianceStanding = clamp(
       nextSchool.stakeholders.complianceStanding + (deltaExpenses > 0 ? 5 : -5),

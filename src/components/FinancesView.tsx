@@ -1,5 +1,10 @@
 import { DollarSign, TrendingUp, Trophy, ShieldCheck } from 'lucide-react';
-import { formatCurrency } from '../engine/state';
+import {
+  DEFAULT_COMPLIANCE_STAFFING,
+  auditRisk,
+  canAdjustBudget,
+  formatCurrency,
+} from '../engine/state';
 import type { GameState } from '../types/game';
 
 interface FinancesViewProps {
@@ -19,6 +24,8 @@ export function FinancesView({
   const netProjection = financials.revenueProjected - financials.expensesProjected;
 
   const isNilFocus = mode === 'nil';
+  const budgetLocked = state.clock.phase === 'regular-season';
+  const risk = auditRisk(state.school);
 
   return (
     <div>
@@ -105,19 +112,25 @@ export function FinancesView({
 
         <div className="card">
           <div className="card-title">Annual Operating Allocations</div>
+          <p className="inbox-body" style={{ marginBottom: 14 }}>
+            {budgetLocked
+              ? 'Locked until the regular season ends, when this year’s budget is billed.'
+              : 'Billed when the regular season ends. Locks at kickoff.'}
+          </p>
 
           <div className="budget-row">
             <div>
               <div style={{ fontWeight: 600, fontSize: 13.5 }}>Revenue Share Cap</div>
               <div className="kpi-hint">
-                Current: <strong>{formatCurrency(financials.revenueShareCap)}/yr</strong>
+                Current: <strong>{formatCurrency(financials.revenueShareCap)}/yr</strong> &middot; each $1.0M
+                moves the NIL pool by $500K
               </div>
             </div>
             <div className="action-btn-row">
               <button
                 type="button"
                 className="btn-ghost"
-                disabled={financials.revenueShareCap <= 5_000_000}
+                disabled={!canAdjustBudget(state, -1_000_000, 'nil')}
                 onClick={() => onAdjustBudget(-1_000_000, 'nil')}
               >
                 - $1.0M
@@ -125,6 +138,7 @@ export function FinancesView({
               <button
                 type="button"
                 className="btn-primary"
+                disabled={!canAdjustBudget(state, 1_000_000, 'nil')}
                 onClick={() => onAdjustBudget(1_000_000, 'nil')}
               >
                 + $1.0M
@@ -136,13 +150,24 @@ export function FinancesView({
             <div>
               <div style={{ fontWeight: 600, fontSize: 13.5 }}>Compliance Staffing</div>
               <div className="kpi-hint">
-                Standing: <strong>{stakeholders.complianceStanding}%</strong>
+                Current:{' '}
+                <strong>
+                  {formatCurrency(financials.complianceStaffing ?? DEFAULT_COMPLIANCE_STAFFING)}/yr
+                </strong>{' '}
+                &middot; Standing: <strong>{stakeholders.complianceStanding}%</strong>
+                {risk > 0 && (
+                  <span style={{ color: 'var(--danger)' }}>
+                    {' '}
+                    &middot; {risk}% chance of sanctions at season&rsquo;s end
+                  </span>
+                )}
               </div>
             </div>
             <div className="action-btn-row">
               <button
                 type="button"
                 className="btn-ghost"
+                disabled={!canAdjustBudget(state, -500_000, 'compliance')}
                 onClick={() => onAdjustBudget(-500_000, 'compliance')}
               >
                 - $500K
@@ -150,6 +175,7 @@ export function FinancesView({
               <button
                 type="button"
                 className="btn-primary"
+                disabled={!canAdjustBudget(state, 500_000, 'compliance')}
                 onClick={() => onAdjustBudget(500_000, 'compliance')}
               >
                 + $500K

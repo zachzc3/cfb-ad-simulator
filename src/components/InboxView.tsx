@@ -1,6 +1,6 @@
 import { CheckCircle2, AlertTriangle } from 'lucide-react';
 import { useState } from 'react';
-import { formatCurrency } from '../engine/state';
+import { IGNORED_EFFECTS, formatCurrency, isPendingDecision } from '../engine/state';
 import type { DecisionEffect, InboxMessage } from '../types/game';
 
 interface InboxViewProps {
@@ -43,10 +43,10 @@ export function InboxView({
 
   const items =
     filter === 'pending'
-      ? inbox.filter((m) => (m.choices && !m.resolvedChoiceId) || !m.read)
+      ? inbox.filter((m) => isPendingDecision(m) || !m.read)
       : inbox;
 
-  const pendingDecisions = inbox.filter((m) => m.choices && !m.resolvedChoiceId).length;
+  const pendingDecisions = inbox.filter(isPendingDecision).length;
 
   return (
     <div>
@@ -87,7 +87,7 @@ export function InboxView({
           {items.map((msg) => {
             const hasChoices = Boolean(msg.choices && msg.choices.length > 0);
             const isResolved = Boolean(msg.resolvedChoiceId);
-            const needsAction = hasChoices && !isResolved;
+            const needsAction = isPendingDecision(msg);
 
             return (
               <div
@@ -110,9 +110,15 @@ export function InboxView({
                   <div className="inbox-card-right">
                     {needsAction && (
                       <span className="status-chip chip-warn">
-                        <AlertTriangle size={12} /> Decision
+                        <AlertTriangle size={12} />{' '}
+                        {msg.weeksLeft === undefined
+                          ? 'Decision'
+                          : msg.weeksLeft === 1
+                            ? 'Due this week'
+                            : `${msg.weeksLeft} weeks left`}
                       </span>
                     )}
+                    {msg.expired && <span className="status-chip chip-danger">Expired</span>}
                     {isResolved && (
                       <span className="status-chip chip-ok">
                         <CheckCircle2 size={12} /> Resolved
@@ -126,7 +132,7 @@ export function InboxView({
 
                 <p className="inbox-card-body">{msg.body}</p>
 
-                {hasChoices && !isResolved && (
+                {needsAction && (
                   <div className="choice-grid">
                     {msg.choices!.map((choice) => {
                       const cantAfford = Boolean(choice.minCash && cashOnHand < choice.minCash);
@@ -159,8 +165,15 @@ export function InboxView({
                   </div>
                 )}
 
-                {isResolved && msg.resolvedOutcome && (
-                  <div className="resolved-box">
+                {needsAction && msg.weeksLeft !== undefined && (
+                  <div className="ignored-note">
+                    If you don&rsquo;t answer:{' '}
+                    {summarizeEffects(IGNORED_EFFECTS[msg.category]).join(', ')}
+                  </div>
+                )}
+
+                {msg.resolvedOutcome && (
+                  <div className={`resolved-box${msg.expired ? ' expired' : ''}`}>
                     <strong>Outcome:</strong> {msg.resolvedOutcome}
                   </div>
                 )}
