@@ -35,6 +35,7 @@ export interface BudgetProjection {
   tickets: number;
   donations: number;
   licensing: number;
+  postseason: number;
   revenue: number;
   expenses: number;
   campusShare: number;
@@ -48,7 +49,18 @@ export interface NilProjection {
   nextPool: number;
 }
 
-type BudgetInputs = Pick<GameState, 'school' | 'schedule' | 'clock'>;
+type BudgetInputs = Pick<GameState, 'school' | 'schedule' | 'clock' | 'history' | 'postseason'>;
+
+/** True once this year's bill and Board review are done. */
+export function isSeasonClosed({ history, clock }: Pick<GameState, 'history' | 'clock'>): boolean {
+  return history[0]?.year === clock.year;
+}
+
+/** Annual allocations lock from kickoff until the year is billed. */
+export function isBudgetLocked(state: Pick<GameState, 'history' | 'clock'>): boolean {
+  const { phase } = state.clock;
+  return (phase === 'regular-season' || phase === 'postseason') && !isSeasonClosed(state);
+}
 
 /** Revenue-share dollars reach the NIL pool at half value. */
 export function nilFromRevenueShare(amount: number): number {
@@ -56,9 +68,10 @@ export function nilFromRevenueShare(amount: number): number {
 }
 
 /** Actual wins plus expected wins from the games left. */
-function projectWins({ school, schedule, clock }: BudgetInputs): number {
+function projectWins(state: BudgetInputs): number {
+  const { school, schedule } = state;
   // Between the year-end bill and the new schedule, assume an on-target season.
-  if (clock.phase === 'postseason' || clock.phase === 'coaching-carousel') {
+  if (isSeasonClosed(state)) {
     return school.expectationWins;
   }
   return schedule.reduce(
@@ -87,7 +100,9 @@ export function projectBudget(state: BudgetInputs): BudgetProjection {
   );
   const licensing = Math.round(local * LICENSING_SHARE * (1 + winsOverTarget * 0.04));
 
-  const revenue = media + tickets + donations + licensing;
+  const postseason = isSeasonClosed(state) ? 0 : (state.postseason?.payout ?? 0);
+
+  const revenue = media + tickets + donations + licensing + postseason;
   const expenses = financials.expensesProjected;
   const campusShare = Math.round(Math.max(0, revenue - expenses) * CAMPUS_SHARE);
   return {
@@ -97,6 +112,7 @@ export function projectBudget(state: BudgetInputs): BudgetProjection {
     tickets,
     donations,
     licensing,
+    postseason,
     revenue,
     expenses,
     campusShare,

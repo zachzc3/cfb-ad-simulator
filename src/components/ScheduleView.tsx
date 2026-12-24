@@ -1,5 +1,6 @@
 import { Flame } from 'lucide-react';
 import { computeTeamRating, formatCurrency } from '../engine/state';
+import { PostseasonCard } from './PostseasonCard';
 import type { GameState } from '../types/game';
 
 interface ScheduleViewProps {
@@ -7,7 +8,7 @@ interface ScheduleViewProps {
 }
 
 export function ScheduleView({ state }: ScheduleViewProps) {
-  const { school, schedule, history, clock } = state;
+  const { school, schedule, history, clock, postseason } = state;
   const teamRating = computeTeamRating(school);
 
   return (
@@ -25,6 +26,8 @@ export function ScheduleView({ state }: ScheduleViewProps) {
         </div>
         <div className="status-chip chip-info">Target: {school.expectationWins} Wins</div>
       </div>
+
+      {postseason && <PostseasonCard postseason={postseason} />}
 
       <div className="card table-card">
         <table className="data-table">
@@ -90,7 +93,7 @@ export function ScheduleView({ state }: ScheduleViewProps) {
                 <th>Record</th>
                 <th>Conf</th>
                 <th>Target</th>
-                <th>Bowl Eligible</th>
+                <th>Postseason</th>
                 <th>Head Coach</th>
                 <th>Net Cash</th>
               </tr>
@@ -107,7 +110,7 @@ export function ScheduleView({ state }: ScheduleViewProps) {
                     {s.confWins}-{s.confLosses}
                   </td>
                   <td className="mono">{s.expectationWins} W</td>
-                  <td>{s.bowlEligible ? 'Yes' : 'No'}</td>
+                  <td>{s.postseasonResult ?? (s.bowlEligible ? 'Bowl eligible' : 'No bowl')}</td>
                   <td>{s.coachName}</td>
                   <td className="mono">
                     {s.netCashChange >= 0 ? '+' : ''}

@@ -1,4 +1,5 @@
 import type { GameState } from '../types/game';
+import { createLeague, playLeagueWeek } from './league';
 import { SAVE_VERSION, isPendingDecision } from './state';
 
 const STORAGE_KEY = 'cfb-ad-simulator-save';
@@ -13,6 +14,22 @@ export function saveGame(state: GameState): void {
 
 /** Fills in fields added since a save was written, so older careers keep working. */
 function upgradeSave(saved: GameState): GameState {
+  return addLeague(addDeadlines(saved));
+}
+
+/** Plays out the conference games that saves from before standings never recorded. */
+function addLeague(saved: GameState): GameState {
+  if (saved.league) return saved;
+  const league = saved.schedule
+    .filter((game) => game.played)
+    .reduce(
+      (teams, game) => playLeagueWeek(teams, saved.schedule, game.week),
+      createLeague(saved.schedule)
+    );
+  return { ...saved, league };
+}
+
+function addDeadlines(saved: GameState): GameState {
   if (saved.boardStatus) return saved;
 
   // Decisions had no deadlines before. Keep the newest few open and close the

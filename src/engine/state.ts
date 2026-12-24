@@ -1,13 +1,19 @@
 import { EVENT_TEMPLATES } from '../data/events';
 import type { CoachCandidate, FacilityProject } from '../data/operations';
+import { CONF_OPPONENTS } from '../data/conferences';
 import { STARTER_SCHOOLS } from '../data/schools';
 import {
   growBudget,
+  isBudgetLocked,
+  isSeasonClosed,
   nilFromRevenueShare,
   projectBudget,
   projectNil,
   transferGoodwill,
 } from './economy';
+import { createLeague, playLeagueWeek } from './league';
+import { playPostseasonWeek, startPostseason } from './postseason';
+import { calculateWinProbability, clamp, computeTeamRating, simulateScore } from './ratings';
 import type {
   BoardStatus,
   DecisionEffect,
@@ -18,6 +24,8 @@ import type {
   SeasonPhase,
   SeasonSummary,
 } from '../types/game';
+
+export { calculateWinProbability, computeTeamRating } from './ratings';
 
 export const SAVE_VERSION = 2;
 
@@ -59,80 +67,6 @@ const NON_CONF_OPPONENTS = [
   { name: 'Heartland A&M', mascot: 'Wranglers', ratingDelta: 10 },
   { name: 'Ironworks U', mascot: 'Hammers', ratingDelta: -2 },
 ];
-
-const CONF_OPPONENTS: Record<string, Array<{ name: string; mascot: string; baseRating: number; rivalry?: boolean }>> = {
-  'pac-horizon': [
-    { name: 'Willamette State', mascot: 'Loggers', baseRating: 70, rivalry: true },
-    { name: 'Sierra Valley', mascot: 'Condors', baseRating: 66 },
-    { name: 'Puget Sound Tech', mascot: 'Mariners', baseRating: 72 },
-    { name: 'Desert Mesa', mascot: 'Scorpions', baseRating: 63 },
-    { name: 'Columbia Basin', mascot: 'Rapids', baseRating: 68 },
-    { name: 'Palouse State', mascot: 'Falcons', baseRating: 74 },
-    { name: 'Red Rock U', mascot: 'Canyons', baseRating: 61 },
-    { name: 'Bayshore State', mascot: 'Pelicans', baseRating: 65 },
-  ],
-  'great-lakes': [
-    { name: 'Wolverine State', mascot: 'Badgers', baseRating: 89, rivalry: true },
-    { name: 'Allegheny U', mascot: 'Ironmen', baseRating: 84 },
-    { name: 'Prairie Tech', mascot: 'Cornhuskers', baseRating: 78 },
-    { name: 'Northstar State', mascot: 'Lakers', baseRating: 81 },
-    { name: 'Heartland State', mascot: 'Stallions', baseRating: 76 },
-    { name: 'Erie Valley', mascot: 'Sentinels', baseRating: 74 },
-    { name: 'Keystone A&M', mascot: 'Nittany', baseRating: 86 },
-    { name: 'Lakefront U', mascot: 'Wildcats', baseRating: 79 },
-  ],
-  'southern-crown': [
-    { name: 'Delta State', mascot: 'Gators', baseRating: 83, rivalry: true },
-    { name: 'Peachtree U', mascot: 'Bulldogs', baseRating: 88 },
-    { name: 'Cypress A&M', mascot: 'Tigers', baseRating: 85 },
-    { name: 'Bluegrass State', mascot: 'Thoroughbreds', baseRating: 75 },
-    { name: 'Riverbend U', mascot: 'Commodores', baseRating: 72 },
-    { name: 'Piedmont Tech', mascot: 'Rebels', baseRating: 80 },
-    { name: 'Lowcountry State', mascot: 'Gamecocks', baseRating: 77 },
-    { name: 'Smoky Mountain', mascot: 'Vols', baseRating: 84 },
-  ],
-  'frontier-west': [
-    { name: 'Bighorn State', mascot: 'Rams', baseRating: 58, rivalry: true },
-    { name: 'Timberline U', mascot: 'Elk', baseRating: 53 },
-    { name: 'Badlands Tech', mascot: 'Outlaws', baseRating: 49 },
-    { name: 'Wasatch State', mascot: 'Pioneers', baseRating: 62 },
-    { name: 'Cimarron A&M', mascot: 'Mustangs', baseRating: 56 },
-    { name: 'Glacier Valley', mascot: 'Grizzlies', baseRating: 54 },
-    { name: 'High Desert', mascot: 'Coyotes', baseRating: 50 },
-    { name: 'Silver Spur', mascot: 'Broncos', baseRating: 60 },
-  ],
-};
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, Math.round(value)));
-}
-
-export function computeTeamRating(school: School): number {
-  const nilFactor = Math.min(18, school.financials.nilCollectivePool / 1_200_000);
-  const facilityAvg =
-    (school.facilities.stadiumGrade +
-      school.facilities.trainingFacilityGrade +
-      school.facilities.lockerRoomGrade) /
-    3;
-  const rating =
-    school.headCoach.overall * 0.42 +
-    school.prestige * 0.25 +
-    facilityAvg * 0.18 +
-    nilFactor * 0.9;
-  return clamp(rating, 40, 99);
-}
-
-export function calculateWinProbability(
-  school: School,
-  opponentRating: number,
-  isHome: boolean
-): number {
-  const teamRating = computeTeamRating(school);
-  const homeBonus = isHome ? 4 : -2;
-  const diff = teamRating + homeBonus - opponentRating;
-  const prob = 50 + diff * 2.7;
-  return clamp(prob, 5, 95);
-}
 
 export function generateSchedule(school: School): ScheduledGame[] {
   const teamBase = computeTeamRating(school);
@@ -248,6 +182,8 @@ export function createInitialGameState(schoolId?: string, prior?: PriorCareer): 
     .map((m) => m.eventTemplateId)
     .filter((id): id is string => Boolean(id));
 
+  const schedule = generateSchedule(school);
+
   return {
     version: SAVE_VERSION,
     adName: 'Director',
@@ -257,7 +193,8 @@ export function createInitialGameState(schoolId?: string, prior?: PriorCareer): 
       phase: 'offseason',
     },
     school,
-    schedule: generateSchedule(school),
+    schedule,
+    league: createLeague(schedule),
     history: prior?.history ?? [],
     inbox,
     seenEventIds,
@@ -404,8 +341,12 @@ export function markMessageRead(state: GameState, messageId: string): GameState 
   };
 }
 
-function getNextClock(state: GameState): GameState['clock'] {
+function getNextClock(state: GameState, postseasonDone?: boolean): GameState['clock'] {
   const { year, week, phase } = state.clock;
+  // The postseason lasts as long as the player's team is still in it.
+  if (postseasonDone === true) return { year, week: 1, phase: 'coaching-carousel' };
+  if (postseasonDone === false) return { year, week: week + 1, phase };
+
   const maxWeeks: Record<SeasonPhase, number> = {
     offseason: 2,
     spring: 2,
@@ -431,14 +372,6 @@ function getNextClock(state: GameState): GameState['clock'] {
   const nextPhase = order[nextIdx];
   const nextYear = nextPhase === 'offseason' ? year + 1 : year;
   return { year: nextYear, week: 1, phase: nextPhase };
-}
-
-function simulateScore(won: boolean, teamRating: number, oppRating: number): [number, number] {
-  const diff = teamRating - oppRating;
-  const baseWinner = clamp(24 + Math.max(0, diff * 0.35) + Math.random() * 18, 17, 52);
-  const margin = clamp(3 + Math.random() * (won ? 17 : 14), 1, 31);
-  const loserScore = Math.max(3, baseWinner - margin);
-  return won ? [baseWinner, loserScore] : [loserScore, baseWinner];
 }
 
 /** Counts down decision deadlines and applies the cost of any that lapse. */
@@ -507,9 +440,17 @@ export function acceptJobOffer(state: GameState, schoolId: string): GameState {
 
 export function advanceWeek(state: GameState): GameState {
   if (state.fired) return state;
-  const nextClock = getNextClock(state);
+  const postseasonStep =
+    state.clock.phase === 'postseason' && state.postseason && !state.postseason.champion
+      ? playPostseasonWeek(state.postseason, state.school, state.clock.week)
+      : undefined;
+  const nextClock = getNextClock(state, postseasonStep?.done);
   const lapse = lapseDecisions(structuredClone(state.school), state.inbox);
-  const nextSchool = lapse.school;
+  const nextSchool = postseasonStep
+    ? applyDecisionEffects(lapse.school, postseasonStep.effects)
+    : lapse.school;
+  let nextLeague = state.league;
+  let nextPostseason = postseasonStep?.postseason ?? state.postseason;
   let nextBoardStatus = state.boardStatus;
   let fired: GameState['fired'];
   let nextSchedule = [...state.schedule];
@@ -518,7 +459,27 @@ export function advanceWeek(state: GameState): GameState {
     (msg) =>
       `${state.clock.year} ${formatPhase(state.clock.phase)}, Wk ${state.clock.week}: Missed the deadline on "${msg.subject}".`
   );
+  if (postseasonStep) {
+    newLogs.push(...postseasonStep.logs.map((entry) => `${state.clock.year} Postseason: ${entry}`));
+  }
   let nextInbox = lapse.inbox;
+
+  const postseasonMessage = (id: string, subject: string, body: string): InboxMessage => ({
+    id: `${id}-${state.clock.year}`,
+    from: 'Conference Office',
+    role: 'Director of Championships',
+    subject,
+    body,
+    week: nextClock.week,
+    year: nextClock.year,
+    category: 'conference',
+    urgent: false,
+    read: false,
+  });
+  if (postseasonStep?.announcement) {
+    const { subject, body } = postseasonStep.announcement;
+    nextInbox = [postseasonMessage('selection-day', subject, body), ...nextInbox];
+  }
   let nextSeen = [...state.seenEventIds];
 
   // If currently in regular season, simulate this week's game before moving clock
@@ -566,14 +527,47 @@ export function advanceWeek(state: GameState): GameState {
     }
   }
 
-  // Entering postseason: evaluate expectations & add season summary
+  if (state.clock.phase === 'regular-season') {
+    nextLeague = playLeagueWeek(state.league, nextSchedule, state.clock.week);
+  }
+
   if (state.clock.phase === 'regular-season' && nextClock.phase === 'postseason') {
+    nextPostseason = startPostseason(nextSchool, nextLeague, nextSchedule);
+    const { wins, losses, confWins, confLosses } = nextSchool.record;
+    const [first, second] = nextPostseason.titleGame.teams;
+    newLogs.push(
+      `${state.clock.year} Regular Season Complete: ${wins}-${losses} (Target: ${nextSchool.expectationWins} wins).`
+    );
+    nextInbox = [
+      first.isPlayer || second.isPlayer
+        ? postseasonMessage(
+            'title-game',
+            `You're in the ${nextSchool.conference.shortName} Championship`,
+            `A ${confWins}-${confLosses} conference record puts you in the title game against ${first.isPlayer ? second.name : first.name}. A win can also send you to the playoff.`
+          )
+        : postseasonMessage(
+            'title-game',
+            `${nextSchool.conference.shortName} Championship Is Set`,
+            `${first.name} will play ${second.name} for the title. You finished ${confWins}-${confLosses} in conference play and just missed out. Bowl and playoff picks come out after the game.`
+          ),
+      ...nextInbox,
+    ];
+  }
+
+  // The year closes after the postseason: bill it, then review the season
+  const closesSeason =
+    state.clock.phase === 'postseason' &&
+    nextClock.phase === 'coaching-carousel' &&
+    !isSeasonClosed(state);
+  if (closesSeason) {
     const { wins, losses, confWins, confLosses } = nextSchool.record;
     const diff = wins - nextSchool.expectationWins;
     const budget = projectBudget({
       school: nextSchool,
       schedule: nextSchedule,
       clock: state.clock,
+      history: state.history,
+      postseason: nextPostseason,
     });
     const netCash = budget.net;
     const nil = projectNil(nextSchool);
@@ -598,6 +592,7 @@ export function advanceWeek(state: GameState): GameState {
       bowlEligible: wins >= 6,
       coachName: nextSchool.headCoach.name,
       netCashChange: netCash,
+      postseasonResult: nextPostseason?.result,
     };
     nextHistory = [summary, ...nextHistory];
 
@@ -619,9 +614,6 @@ export function advanceWeek(state: GameState): GameState {
       read: false,
     };
     nextInbox = [recap, ...nextInbox];
-    newLogs.push(
-      `${state.clock.year} Regular Season Complete: ${wins}-${losses} (Target: ${nextSchool.expectationWins} wins).`
-    );
 
     const reviewMessage = (
       id: string,
@@ -730,6 +722,8 @@ export function advanceWeek(state: GameState): GameState {
       nextSchool.headCoach.annualSalary * Math.max(0.5, nextSchool.headCoach.contractYearsRemaining) * 0.7
     );
     nextSchedule = generateSchedule(nextSchool);
+    nextLeague = createLeague(nextSchedule);
+    nextPostseason = undefined;
     nextSeen = [];
     newLogs.push(`${nextClock.year} Season Open: New 12-game schedule released.`);
   }
@@ -759,6 +753,8 @@ export function advanceWeek(state: GameState): GameState {
     boardStatus: nextBoardStatus,
     fired,
     schedule: nextSchedule,
+    league: nextLeague,
+    postseason: nextPostseason,
     history: nextHistory,
     inbox: nextInbox,
     seenEventIds: nextSeen,
@@ -891,15 +887,15 @@ export function allocateCashToNil(state: GameState, amount: number): GameState {
 }
 
 /**
- * Annual allocations are billed when the regular season ends, so they lock at
- * kickoff. Otherwise a mid-season cut would dodge the bill.
+ * Annual allocations are billed after the postseason, so they lock from kickoff
+ * until then. Otherwise a mid-season cut would dodge the bill.
  */
 export function canAdjustBudget(
   state: GameState,
   deltaExpenses: number,
   target: 'nil' | 'compliance'
 ): boolean {
-  if (state.clock.phase === 'regular-season') return false;
+  if (isBudgetLocked(state)) return false;
   const { financials } = state.school;
   if (target === 'nil') {
     return (
