@@ -35,10 +35,10 @@ export function ScheduleView({ state }: ScheduleViewProps) {
             <tr>
               <th>Wk</th>
               <th>Opponent</th>
-              <th>Type</th>
-              <th>Venue</th>
-              <th>Opp OVR</th>
-              <th>Win Prob</th>
+              <th className="wide-only">Type</th>
+              <th className="wide-only">Venue</th>
+              <th className="wide-only">Opp OVR</th>
+              <th className="wide-only">Win Prob</th>
               <th>Result</th>
             </tr>
           </thead>
@@ -46,6 +46,9 @@ export function ScheduleView({ state }: ScheduleViewProps) {
             {schedule.map((game) => {
               const isNext =
                 clock.phase === 'regular-season' && clock.week === game.week && !game.played;
+              const type = game.isConference ? school.conference.shortName : 'Non-Conf';
+              const venue = game.isHome ? 'Home' : 'Away';
+              const odds = game.winProbability ?? 50;
               return (
                 <tr key={game.week} className={isNext ? 'row-highlight' : ''}>
                   <td className="mono">{game.week}</td>
@@ -59,11 +62,14 @@ export function ScheduleView({ state }: ScheduleViewProps) {
                       </span>
                     )}
                     {isNext && <span className="next-tag">Next</span>}
+                    <div className="phone-only row-detail">
+                      {venue} &middot; {type} &middot; OVR {game.opponentRating} &middot; {odds}% to win
+                    </div>
                   </td>
-                  <td>{game.isConference ? school.conference.shortName : 'Non-Conf'}</td>
-                  <td>{game.isHome ? 'Home' : 'Away'}</td>
-                  <td className="mono">{game.opponentRating}</td>
-                  <td className="mono">{game.winProbability ?? 50}%</td>
+                  <td className="wide-only">{type}</td>
+                  <td className="wide-only">{venue}</td>
+                  <td className="mono wide-only">{game.opponentRating}</td>
+                  <td className="mono wide-only">{odds}%</td>
                   <td>
                     {game.played ? (
                       <span className={`result-pill ${game.result === 'W' ? 'win' : 'loss'}`}>
@@ -91,33 +97,41 @@ export function ScheduleView({ state }: ScheduleViewProps) {
                 <th>Year</th>
                 <th>School</th>
                 <th>Record</th>
-                <th>Conf</th>
-                <th>Target</th>
-                <th>Postseason</th>
-                <th>Head Coach</th>
-                <th>Net Cash</th>
+                <th className="wide-only">Conf</th>
+                <th className="wide-only">Target</th>
+                <th className="wide-only">Postseason</th>
+                <th className="wide-only">Head Coach</th>
+                <th className="wide-only">Net Cash</th>
               </tr>
             </thead>
             <tbody>
-              {history.map((s) => (
-                <tr key={s.year}>
-                  <td className="mono">{s.year}</td>
-                  <td>{s.schoolName ?? state.school.name}</td>
-                  <td className="mono">
-                    {s.wins}-{s.losses}
-                  </td>
-                  <td className="mono">
-                    {s.confWins}-{s.confLosses}
-                  </td>
-                  <td className="mono">{s.expectationWins} W</td>
-                  <td>{s.postseasonResult ?? (s.bowlEligible ? 'Bowl eligible' : 'No bowl')}</td>
-                  <td>{s.coachName}</td>
-                  <td className="mono">
-                    {s.netCashChange >= 0 ? '+' : ''}
-                    {formatCurrency(s.netCashChange)}
-                  </td>
-                </tr>
-              ))}
+              {history.map((s) => {
+                const postseasonResult =
+                  s.postseasonResult ?? (s.bowlEligible ? 'Bowl eligible' : 'No bowl');
+                const netCash = `${s.netCashChange >= 0 ? '+' : ''}${formatCurrency(s.netCashChange)}`;
+                return (
+                  <tr key={s.year}>
+                    <td className="mono">{s.year}</td>
+                    <td>
+                      {s.schoolName ?? state.school.name}
+                      <div className="phone-only row-detail">
+                        {postseasonResult} &middot; {s.confWins}-{s.confLosses} conf &middot; Target{' '}
+                        {s.expectationWins} W &middot; {netCash} cash &middot; {s.coachName}
+                      </div>
+                    </td>
+                    <td className="mono">
+                      {s.wins}-{s.losses}
+                    </td>
+                    <td className="mono wide-only">
+                      {s.confWins}-{s.confLosses}
+                    </td>
+                    <td className="mono wide-only">{s.expectationWins} W</td>
+                    <td className="wide-only">{postseasonResult}</td>
+                    <td className="wide-only">{s.coachName}</td>
+                    <td className="mono wide-only">{netCash}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

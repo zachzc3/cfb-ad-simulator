@@ -87,7 +87,7 @@ export const STARTER_SCHOOLS: School[] = [
       cashOnHand: 44_000_000,
       annualBudget: 192_000_000,
       revenueProjected: 205_000_000,
-      expensesProjected: 194_000_000,
+      expensesProjected: 196_500_000,
       nilCollectivePool: 18_500_000,
       revenueShareCap: 22_000_000,
       debtService: 9_500_000,
