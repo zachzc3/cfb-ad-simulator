@@ -86,10 +86,11 @@ function projectWins(state: BudgetInputs): number {
  * final bill. `revenueProjected` holds the baseline for a typical year.
  */
 export function projectBudget(state: BudgetInputs): BudgetProjection {
-  const { financials, stakeholders, conference, expectationWins } = state.school;
+  const { financials, stakeholders, conference } = state.school;
   const projectedWins = projectWins(state);
-  const winsOverTarget = projectedWins - expectationWins;
-  const normal = startingSchool(state.school).stakeholders;
+  // Measured against the school's original target, so a raised target doesn't cut revenue.
+  const { stakeholders: normal, expectationWins: normalWins } = startingSchool(state.school);
+  const winsOverTarget = projectedWins - normalWins;
   const attendance = attendanceFor(stakeholders.fanMorale, winsOverTarget);
 
   const media = conference.annualMediaPayout;
