@@ -1,3 +1,4 @@
+import { AllProjectsLink } from './AllProjectsLink';
 import {
   Award,
   Building2,
@@ -68,6 +69,7 @@ export function Sidebar({ activeTab, unreadCount, open, onSelect }: SidebarProps
 
   return (
     <aside id="office-menu" className={`sidebar${open ? ' open' : ''}`}>
+      <AllProjectsLink />
       <div className="brand">
         <div className="brand-mark">AD</div>
         <div>

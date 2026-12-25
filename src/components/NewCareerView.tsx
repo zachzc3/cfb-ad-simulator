@@ -1,4 +1,5 @@
 import { X } from 'lucide-react';
+import { AllProjectsLink } from './AllProjectsLink';
 import { STARTER_SCHOOLS } from '../data/schools';
 import { computeTeamRating, formatCurrency } from '../engine/state';
 
@@ -13,6 +14,7 @@ export function NewCareerView({ onSelectSchool, onClose }: NewCareerViewProps) {
       <div className="career-modal">
         <div className="career-head">
           <div>
+            <AllProjectsLink />
             <h1 className="page-title">Choose Your Program</h1>
             <p className="page-subtitle">
               Every school comes with a different budget, roster ceiling, and level of booster patience.

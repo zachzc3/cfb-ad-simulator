@@ -60,6 +60,26 @@ button {
   overflow-y: auto;
 }
 
+.all-projects {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--text-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.all-projects:hover {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.career-head .all-projects {
+  padding: 0;
+}
+
 .brand {
   display: flex;
   align-items: center;
