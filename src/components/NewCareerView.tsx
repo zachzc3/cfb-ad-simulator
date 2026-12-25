@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { STARTER_SCHOOLS } from '../data/schools';
+import { LoadBackup } from './LoadBackup';
 import { computeTeamRating, formatCurrency } from '../engine/state';
 
 const CONFERENCES = STARTER_SCHOOLS.map((school) => school.conference).filter(
@@ -8,10 +9,11 @@ const CONFERENCES = STARTER_SCHOOLS.map((school) => school.conference).filter(
 
 interface NewCareerViewProps {
   onSelectSchool: (schoolId: string) => void;
+  onLoadBackup: (text: string) => string | undefined;
   onClose?: () => void;
 }
 
-export function NewCareerView({ onSelectSchool, onClose }: NewCareerViewProps) {
+export function NewCareerView({ onSelectSchool, onLoadBackup, onClose }: NewCareerViewProps) {
   return (
     <div className="career-overlay">
       <div className="career-modal">
@@ -23,6 +25,7 @@ export function NewCareerView({ onSelectSchool, onClose }: NewCareerViewProps) {
               bigger programs may call.
             </p>
           </div>
+          <LoadBackup onLoad={onLoadBackup} />
           {onClose && (
             <button type="button" className="btn-ghost" onClick={onClose} aria-label="Cancel">
               <X size={16} />

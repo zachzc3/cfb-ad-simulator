@@ -280,6 +280,9 @@ const PHASE_LABELS: Record<SeasonPhase, string> = {
   'coaching-carousel': 'Coaching Carousel',
 };
 
+/** The phases of a year, in order. */
+export const PHASES = Object.keys(PHASE_LABELS) as SeasonPhase[];
+
 export function formatPhase(phase: SeasonPhase): string {
   return PHASE_LABELS[phase];
 }
@@ -432,21 +435,13 @@ function getNextClock(state: GameState, postseasonDone?: boolean): GameState['cl
     postseason: 2,
     'coaching-carousel': 2,
   };
-  const order: SeasonPhase[] = [
-    'offseason',
-    'spring',
-    'preseason',
-    'regular-season',
-    'postseason',
-    'coaching-carousel',
-  ];
 
   if (week < maxWeeks[phase]) {
     return { year, week: week + 1, phase };
   }
 
-  const nextIdx = (order.indexOf(phase) + 1) % order.length;
-  const nextPhase = order[nextIdx];
+  const nextIdx = (PHASES.indexOf(phase) + 1) % PHASES.length;
+  const nextPhase = PHASES[nextIdx];
   const nextYear = nextPhase === 'offseason' ? year + 1 : year;
   return { year: nextYear, week: 1, phase: nextPhase };
 }
