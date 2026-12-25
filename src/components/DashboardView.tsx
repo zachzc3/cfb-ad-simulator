@@ -1,6 +1,7 @@
 import { ArrowRight, DollarSign, Shield, Trophy, Users } from 'lucide-react';
 import { computeTeamRating, formatCurrency, isPendingDecision } from '../engine/state';
 import { projectBudget } from '../engine/economy';
+import { goalStatus } from '../engine/legacy';
 import { nextPostseasonGame } from '../engine/postseason';
 import { postseasonWinChance } from '../engine/ratings';
 import type { GameState, OfficeTab } from '../types/game';
@@ -22,6 +23,8 @@ export function DashboardView({ state, onNavigate }: DashboardViewProps) {
   const teamRating = computeTeamRating(school);
   const postseasonGame = nextPostseasonGame(state);
   const postseasonOpponent = postseasonGame?.teams.find((team) => !team.isPlayer);
+
+  const goal = goalStatus(state);
 
   const meters = [
     { label: 'Board Confidence', value: school.stakeholders.boardConfidence },
@@ -60,6 +63,16 @@ export function DashboardView({ state, onNavigate }: DashboardViewProps) {
             : 'Get Board confidence to 40% by season’s end, or you’ll be on a final notice.'}
         </div>
       )}
+
+      <button type="button" className="goal-strip" onClick={() => onNavigate('legacy')}>
+        <span>
+          <strong>Career goal:</strong>{' '}
+          {goal ? `${goal.goal.label} (${goal.progress} of ${goal.goal.target})` : 'none chosen yet'}
+        </span>
+        <span className="goal-link">
+          {goal ? 'See your legacy' : 'Pick one'} <ArrowRight size={14} />
+        </span>
+      </button>
 
       <div className="kpi-grid">
         <div className="card">

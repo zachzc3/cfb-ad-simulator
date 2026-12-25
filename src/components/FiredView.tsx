@@ -1,15 +1,23 @@
 import { STARTER_SCHOOLS } from '../data/schools';
 import { computeTeamRating, formatCurrency } from '../engine/state';
+import type { Legacy } from '../engine/legacy';
 import type { Firing } from '../types/game';
 
 interface FiredViewProps {
   firing: Firing;
+  legacy: Legacy;
   onAcceptOffer: (schoolId: string) => void;
   onNewCareer: () => void;
   onOpenCareers: () => void;
 }
 
-export function FiredView({ firing, onAcceptOffer, onNewCareer, onOpenCareers }: FiredViewProps) {
+export function FiredView({
+  firing,
+  legacy,
+  onAcceptOffer,
+  onNewCareer,
+  onOpenCareers,
+}: FiredViewProps) {
   const offers = STARTER_SCHOOLS.filter((s) => firing.offerSchoolIds.includes(s.id));
 
   return (
@@ -26,6 +34,9 @@ export function FiredView({ firing, onAcceptOffer, onNewCareer, onOpenCareers }:
               {offers.length > 0
                 ? 'Smaller programs still want you. Your career record comes with you.'
                 : 'No other program is calling. This career is over.'}
+            </p>
+            <p className="page-subtitle">
+              Legacy score: <strong>{legacy.score}</strong> ({legacy.rank})
             </p>
           </div>
         </div>

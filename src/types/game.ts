@@ -10,7 +10,8 @@ export type OfficeTab =
   | 'facilities'
   | 'conference'
   | 'boosters'
-  | 'compliance';
+  | 'compliance'
+  | 'legacy';
 
 export type SeasonPhase =
   | 'offseason'
@@ -178,6 +179,7 @@ export interface SeasonSummary {
   coachName: string;
   netCashChange: number;
   postseasonResult?: string;
+  beatRival?: boolean; // missing in seasons from before it was recorded
 }
 
 export interface GameClock {
@@ -255,6 +257,12 @@ export interface ComplianceEvent {
   change: number;
 }
 
+/** The chosen career goal and the ones already reached. The rest comes from the history. */
+export interface LegacyRecord {
+  goal?: { id: string; seasonsBefore: number };
+  completed: Array<{ id: string; year: number }>;
+}
+
 export type BoardStatus = 'secure' | 'warning' | 'ultimatum';
 
 export interface Firing {
@@ -287,6 +295,7 @@ export interface GameState {
   donors: Donor[];
   outreach: Outreach;
   complianceEvents: ComplianceEvent[];
+  legacy: LegacyRecord;
   boardStatus: BoardStatus;
   fired?: Firing;
 }

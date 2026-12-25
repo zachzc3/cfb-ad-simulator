@@ -68,6 +68,7 @@ export function CareersView({
                   <div className="school-meta">
                     Career record: {contents.career.wins}-{contents.career.losses}
                   </div>
+                  <div className="school-meta">Legacy score: {contents.career.legacyScore}</div>
                 </>
               )}
               {contents.status === 'empty' && <p className="school-tagline">Empty</p>}

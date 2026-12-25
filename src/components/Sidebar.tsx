@@ -1,4 +1,5 @@
 import {
+  Award,
   Building2,
   Calendar,
   DollarSign,
@@ -24,6 +25,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, section: 'front-office' },
   { id: 'inbox', label: 'Inbox', icon: Mail, section: 'front-office' },
   { id: 'finances', label: 'Budget & Finance', icon: DollarSign, section: 'front-office' },
+  { id: 'legacy', label: 'Legacy', icon: Award, section: 'front-office' },
   { id: 'coaching', label: 'Coaching Staff', icon: Users, section: 'football' },
   { id: 'nil', label: 'NIL & Rev Share', icon: Trophy, section: 'football' },
   { id: 'schedule', label: 'Schedule', icon: Calendar, section: 'football' },

@@ -9,6 +9,7 @@ import { FacilitiesView } from './components/FacilitiesView';
 import { FinancesView } from './components/FinancesView';
 import { FiredView } from './components/FiredView';
 import { InboxView } from './components/InboxView';
+import { LegacyView } from './components/LegacyView';
 import { NewCareerView } from './components/NewCareerView';
 import { ScheduleView } from './components/ScheduleView';
 import { Sidebar } from './components/Sidebar';
@@ -28,6 +29,7 @@ import {
   upgradeFacility,
 } from './engine/state';
 import { holdFundraisingDrive, holdPressConference, type PressLine } from './engine/boosters';
+import { chooseGoal, reviewLegacy } from './engine/legacy';
 import { nextPostseasonGame } from './engine/postseason';
 import {
   SLOTS,
@@ -110,6 +112,10 @@ export function App() {
 
   const handleHoldPress = (line: PressLine) => {
     setState((prev) => holdPressConference(prev, line));
+  };
+
+  const handleChooseGoal = (goalId: string) => {
+    setState((prev) => chooseGoal(prev, goalId));
   };
 
   const handleStartCareer = (schoolId: string) => {
@@ -227,11 +233,15 @@ export function App() {
             onResolveChoice={handleResolveChoice}
           />
         )}
+        {state.activeTab === 'legacy' && (
+          <LegacyView state={state} onChooseGoal={handleChooseGoal} />
+        )}
       </main>
 
       {state.fired && !slots && !choosingSchool && (
         <FiredView
           firing={state.fired}
+          legacy={reviewLegacy(state)}
           onAcceptOffer={handleAcceptOffer}
           onNewCareer={handleNewCareer}
           onOpenCareers={() => setCareersOpen(true)}
