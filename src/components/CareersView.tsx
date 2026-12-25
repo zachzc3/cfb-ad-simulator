@@ -1,7 +1,8 @@
-import { X } from 'lucide-react';
+import { Download, X } from 'lucide-react';
 import { useState } from 'react';
 import { formatPhase } from '../engine/state';
 import type { SlotContents, SlotId } from '../engine/storage';
+import { LoadBackup } from './LoadBackup';
 
 interface CareersViewProps {
   slots: Array<{ id: SlotId; contents: SlotContents }>;
@@ -10,6 +11,9 @@ interface CareersViewProps {
   onContinue: (slot: SlotId) => void;
   onStart: (slot: SlotId) => void;
   onDelete: (slot: SlotId) => void;
+  onBackUp: (slot: SlotId) => void;
+  /** Puts a backup in a slot. Returns what went wrong, if anything. */
+  onLoadBackup: (slot: SlotId, text: string) => string | undefined;
   onClose?: () => void;
 }
 
@@ -19,6 +23,8 @@ export function CareersView({
   onContinue,
   onStart,
   onDelete,
+  onBackUp,
+  onLoadBackup,
   onClose,
 }: CareersViewProps) {
   const [confirming, setConfirming] = useState<SlotId | null>(null);
@@ -34,8 +40,9 @@ export function CareersView({
             </h1>
             <p className="page-subtitle">
               {full
-                ? 'All three slots are full. Delete a career to start another.'
-                : 'Careers save as you play, in this browser only.'}
+                ? 'All three slots are full. Delete a career to start or load another.'
+                : 'Careers save as you play, in this browser only.'}{' '}
+              Back one up to keep a copy or move it to another device.
             </p>
           </div>
           {onClose && (
@@ -109,9 +116,18 @@ export function CareersView({
                       New career
                     </button>
                   )}
+                  {contents.status === 'empty' && (
+                    <LoadBackup onLoad={(text) => onLoadBackup(id, text)} />
+                  )}
                   {contents.status === 'career' && (
                     <button type="button" className="btn-primary" onClick={() => onContinue(id)}>
                       {id === activeSlot ? 'Keep playing' : 'Continue'}
+                    </button>
+                  )}
+                  {contents.status === 'career' && (
+                    <button type="button" className="btn-ghost" onClick={() => onBackUp(id)}>
+                      <Download size={14} />
+                      Back up
                     </button>
                   )}
                   {contents.status !== 'empty' && (

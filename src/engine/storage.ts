@@ -16,18 +16,20 @@ function slotKey(slot: SlotId): string {
   return slot === 1 ? STORAGE_KEY : `${STORAGE_KEY}-${slot}`;
 }
 
-/** Saves a career. A game with no school chosen yet is never written over a slot. */
-export function saveGame(state: GameState, slot: SlotId): void {
-  if (!state.careerStarted) return;
+/** Saves a career and says whether it worked. A game with no school chosen yet is never written over a slot. */
+export function saveGame(state: GameState, slot: SlotId): boolean {
+  if (!state.careerStarted) return false;
   try {
     localStorage.setItem(slotKey(slot), JSON.stringify(state));
+    return true;
   } catch {
-    // Ignore storage quota or privacy mode errors in scaffold
+    // Storage is full or blocked
+    return false;
   }
 }
 
 /** Fills in fields added since a save was written, so older careers keep working. */
-function upgradeSave(saved: GameState): GameState {
+export function upgradeSave(saved: GameState): GameState {
   return addLegacy(addFollowUps(addDonors(addCoachMarket(addLeague(addDeadlines(saved))))));
 }
 

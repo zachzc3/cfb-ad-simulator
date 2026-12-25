@@ -306,6 +306,8 @@ export interface GameState {
   outreach: Outreach;
   complianceEvents: ComplianceEvent[];
   legacy: LegacyRecord;
+  /** Steps of the first-season guide already read. Missing when the guide is off. */
+  guide?: { read: string[] };
   boardStatus: BoardStatus;
   fired?: Firing;
 }

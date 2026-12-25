@@ -8,6 +8,7 @@ import { DashboardView } from './components/DashboardView';
 import { FacilitiesView } from './components/FacilitiesView';
 import { FinancesView } from './components/FinancesView';
 import { FiredView } from './components/FiredView';
+import { GuideCard } from './components/GuideCard';
 import { InboxView } from './components/InboxView';
 import { LegacyView } from './components/LegacyView';
 import { NewCareerView } from './components/NewCareerView';
@@ -29,6 +30,8 @@ import {
   upgradeFacility,
 } from './engine/state';
 import { holdFundraisingDrive, holdPressConference, type PressLine } from './engine/boosters';
+import { createBackup, readBackup } from './engine/backup';
+import { currentStep, hideGuide, readStep, startGuide } from './engine/guide';
 import { chooseGoal, reviewLegacy } from './engine/legacy';
 import { nextPostseasonGame } from './engine/postseason';
 import {
@@ -119,7 +122,10 @@ export function App() {
   };
 
   const handleStartCareer = (schoolId: string) => {
-    openCareer(createInitialGameState(schoolId), newCareerSlot ?? 1);
+    const career = createInitialGameState(schoolId);
+    // Someone with another career already knows the game
+    const isNewPlayer = readSlots().every(({ contents }) => contents.status !== 'career');
+    openCareer(isNewPlayer ? startGuide(career) : career, newCareerSlot ?? 1);
   };
 
   const openCareer = (career: GameState, careerSlot: SlotId) => {
@@ -142,6 +148,26 @@ export function App() {
     // Stay on the career list, which now has an empty slot
     setCareersOpen(true);
     refreshSlots();
+  };
+
+  const handleBackUp = (careerSlot: SlotId) => {
+    const backup = createBackup(careerSlot);
+    if (!backup) return;
+    const url = URL.createObjectURL(new Blob([backup.text], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = backup.fileName;
+    link.click();
+    // Give the browser time to start the download
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+
+  const handleLoadBackup = (careerSlot: SlotId, text: string): string | undefined => {
+    const result = readBackup(text);
+    if ('error' in result) return result.error;
+    if (!saveGame(result.career, careerSlot)) return 'This browser has no room to save that career.';
+    openCareer(result.career, careerSlot);
+    return undefined;
   };
 
   const readSlots = () =>
@@ -168,6 +194,7 @@ export function App() {
   const firstVisit = slots !== null && slots.every(({ contents }) => contents.status === 'empty');
   const choosingSchool = newCareerSlot !== null || firstVisit;
 
+  const guide = currentStep(state);
   const unreadCount = state.inbox.filter((m) => !m.read || isPendingDecision(m)).length;
   const expiringCount = state.inbox.filter((m) => isPendingDecision(m) && m.weeksLeft === 1).length;
 
@@ -192,6 +219,15 @@ export function App() {
         onToggleMenu={() => setMenuOpen((open) => !open)}
       />
       <main className="main-content">
+        {guide && (
+          <GuideCard
+            status={guide}
+            activeTab={state.activeTab}
+            onNavigate={handleSelectTab}
+            onRead={(stepId) => setState((prev) => readStep(prev, stepId))}
+            onHide={() => setState(hideGuide)}
+          />
+        )}
         {state.activeTab === 'dashboard' && (
           <DashboardView state={state} onNavigate={handleSelectTab} />
         )}
@@ -255,6 +291,8 @@ export function App() {
           onContinue={handleContinueCareer}
           onStart={setNewCareerSlot}
           onDelete={handleDeleteCareer}
+          onBackUp={handleBackUp}
+          onLoadBackup={handleLoadBackup}
           onClose={state.careerStarted ? () => setCareersOpen(false) : undefined}
         />
       )}
@@ -262,6 +300,7 @@ export function App() {
       {choosingSchool && (
         <NewCareerView
           onSelectSchool={handleStartCareer}
+          onLoadBackup={(text) => handleLoadBackup(newCareerSlot ?? 1, text)}
           onClose={firstVisit ? undefined : () => setNewCareerSlot(null)}
         />
       )}
