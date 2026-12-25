@@ -1279,3 +1279,96 @@ button {
   font-weight: 600;
   color: var(--warning);
 }
+
+/* Legacy */
+.goal-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+}
+
+.goal-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--gold);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.goal-name {
+  margin-bottom: 4px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.trophy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trophy,
+.milestone {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+}
+
+.trophy {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text);
+}
+
+.trophy svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.trophy.conference svg,
+.trophy.national svg {
+  color: var(--gold);
+}
+
+.trophy.national {
+  border-color: var(--gold);
+}
+
+.trophy-name {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.milestone:not(.reached) .trophy-name {
+  color: var(--text-muted);
+}
+
+.milestone.reached {
+  border-color: var(--accent);
+}
+
+.milestone-status {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.milestone.reached .milestone-status {
+  color: #56d364;
+}

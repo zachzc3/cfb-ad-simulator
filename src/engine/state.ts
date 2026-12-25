@@ -24,6 +24,7 @@ import {
   projectNil,
   transferGoodwill,
 } from './economy';
+import { GOAL_REWARD, closeSeasonLegacy } from './legacy';
 import { createLeague, playLeagueWeek } from './league';
 import { playPostseasonWeek, startPostseason } from './postseason';
 import { calculateWinProbability, clamp, computeTeamRating, simulateScore } from './ratings';
@@ -228,6 +229,7 @@ interface PriorCareer {
   history: SeasonSummary[];
   log: string[];
   seenEventIds: string[];
+  legacy: GameState['legacy'];
 }
 
 export function createInitialGameState(schoolId?: string, prior?: PriorCareer): GameState {
@@ -263,6 +265,7 @@ export function createInitialGameState(schoolId?: string, prior?: PriorCareer): 
     donors: createDonors(school),
     outreach: {},
     complianceEvents: [],
+    legacy: prior?.legacy ?? { completed: [] },
     boardStatus: 'secure',
   };
 }
@@ -662,6 +665,7 @@ export function acceptJobOffer(state: GameState, schoolId: string): GameState {
     history: state.history,
     log: state.log,
     seenEventIds: state.seenEventIds,
+    legacy: state.legacy,
   });
 }
 
@@ -711,6 +715,7 @@ export function advanceWeek(state: GameState): GameState {
   }
   let nextSeen = state.seenEventIds;
   let nextFollowUps = state.followUps;
+  let nextLegacy = state.legacy;
 
   // If currently in regular season, simulate this week's game before moving clock
   if (state.clock.phase === 'regular-season') {
@@ -824,8 +829,16 @@ export function advanceWeek(state: GameState): GameState {
       coachName: nextSchool.headCoach.name,
       netCashChange: netCash,
       postseasonResult: nextPostseason?.result,
+      beatRival: nextSchedule.some((game) => game.isRivalry && game.result === 'W'),
     };
     nextHistory = [summary, ...nextHistory];
+    const earned = closeSeasonLegacy({
+      history: nextHistory,
+      school: nextSchool,
+      legacy: state.legacy,
+    });
+    nextLegacy = earned.legacy;
+    if (earned.goal) Object.assign(nextSchool, applyDecisionEffects(nextSchool, GOAL_REWARD));
 
     const moneyRecap = `The year ${netCash >= 0 ? `added ${formatCurrency(netCash)} to` : `took ${formatCurrency(-netCash)} from`} reserves. We paid players ${formatCurrency(nil.spent)} in NIL, leaving ${formatCurrency(nil.nextPool)} in the pool for next season.`;
 
@@ -845,6 +858,26 @@ export function advanceWeek(state: GameState): GameState {
       read: false,
     };
     nextInbox = [recap, ...nextInbox];
+
+    if (earned.goal || earned.milestones.length > 0) {
+      const { goal, milestones } = earned;
+      const lines = milestones.map(({ label, description }) => `${label} (${description.toLowerCase()})`);
+      const news = [
+        goal && `You reached your career goal: ${goal.label.toLowerCase()}. Pick your next one on the Legacy page.`,
+        lines.length > 0 && `New milestone${lines.length === 1 ? '' : 's'}: ${lines.join('; ')}.`,
+      ];
+      nextInbox = [
+        {
+          ...recap,
+          id: `legacy-${state.clock.year}`,
+          subject: goal ? 'Career Goal Reached' : 'Into the Record Books',
+          body: news.filter(Boolean).join(' '),
+          urgent: false,
+        },
+        ...nextInbox,
+      ];
+      if (goal) newLogs.push(`${state.clock.year} Legacy: reached the goal “${goal.label}”.`);
+    }
 
     const reviewMessage = (
       id: string,
@@ -1057,6 +1090,7 @@ export function advanceWeek(state: GameState): GameState {
     inbox: closeMootDecisions(nextInbox, nextSchool.headCoach.name),
     seenEventIds: nextSeen,
     followUps: nextFollowUps,
+    legacy: nextLegacy,
     log: [...newLogs, ...state.log].slice(0, 60),
   };
 }

@@ -2,6 +2,7 @@ import type { GameClock, GameState } from '../types/game';
 import { createDonors } from './boosters';
 import { contractBuyout, generateCandidates } from './coaches';
 import { createLeague, playLeagueWeek } from './league';
+import { reviewLegacy } from './legacy';
 import { SAVE_VERSION, isPendingDecision } from './state';
 
 export const SLOTS = [1, 2, 3] as const;
@@ -27,7 +28,11 @@ export function saveGame(state: GameState, slot: SlotId): void {
 
 /** Fills in fields added since a save was written, so older careers keep working. */
 function upgradeSave(saved: GameState): GameState {
-  return addFollowUps(addDonors(addCoachMarket(addLeague(addDeadlines(saved)))));
+  return addLegacy(addFollowUps(addDonors(addCoachMarket(addLeague(addDeadlines(saved))))));
+}
+
+function addLegacy(saved: GameState): GameState {
+  return saved.legacy ? saved : { ...saved, legacy: { completed: [] } };
 }
 
 function addFollowUps(saved: GameState): GameState {
@@ -126,6 +131,7 @@ export interface CareerSummary {
   wins: number;
   losses: number;
   fired: boolean;
+  legacyScore: number;
 }
 
 export type SlotContents =
@@ -133,7 +139,8 @@ export type SlotContents =
   | { status: 'unreadable' }
   | { status: 'career'; career: CareerSummary };
 
-export function summarizeCareer({ school, clock, history, fired }: GameState): CareerSummary {
+export function summarizeCareer(state: GameState): CareerSummary {
+  const { school, clock, history, fired } = state;
   // Once a season closes, its record is already in the history.
   const seasons = history.some((season) => season.year === clock.year)
     ? history
@@ -145,6 +152,7 @@ export function summarizeCareer({ school, clock, history, fired }: GameState): C
     wins: seasons.reduce((total, season) => total + season.wins, 0),
     losses: seasons.reduce((total, season) => total + season.losses, 0),
     fired: Boolean(fired),
+    legacyScore: reviewLegacy(state).score,
   };
 }
 
