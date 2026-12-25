@@ -74,7 +74,14 @@ export type SchoolArchetypeTag =
   | 'Blueblood'
   | 'Fallen Giant'
   | 'Rising Mid-Major'
-  | 'Scrappy Underdog';
+  | 'Scrappy Underdog'
+  | 'Conference Favorite'
+  | 'Sleeping Giant'
+  | 'Power-League Outsider'
+  | 'Reigning Power'
+  | 'Academic Holdout'
+  | 'Small-Pond Power'
+  | 'Ground Zero';
 
 export interface School {
   id: string;
@@ -128,6 +135,7 @@ export interface DecisionChoice {
   minCash?: number;
   /** An event this choice may lead to later, and the percent chance that it does. */
   followUp?: { eventId: string; chance: number };
+  takeJob?: string; // id of the school this choice moves the AD to
 }
 
 export interface InboxMessage {
@@ -179,6 +187,8 @@ export interface SeasonSummary {
   coachName: string;
   netCashChange: number;
   postseasonResult?: string;
+  /** The AD took a bigger job after this season. */
+  movedUp?: boolean;
   beatRival?: boolean; // missing in seasons from before it was recorded
 }
 

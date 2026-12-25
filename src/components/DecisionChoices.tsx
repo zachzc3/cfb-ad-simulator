@@ -37,7 +37,10 @@ function EffectTags({ effects, extra = [] }: { effects: DecisionEffect; extra?: 
 }
 
 function ChoiceEffects({ choice }: { choice: DecisionChoice }) {
-  const extra = choice.coachLeaves ? ['Coach leaves'] : [];
+  const extra = [
+    ...(choice.coachLeaves ? ['Coach leaves'] : []),
+    ...(choice.takeJob ? ['New school'] : []),
+  ];
   if (!choice.gamble) return <EffectTags effects={choice.effects} extra={extra} />;
   return (
     <>

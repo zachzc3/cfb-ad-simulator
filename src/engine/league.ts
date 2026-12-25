@@ -1,11 +1,27 @@
+import { CONF_OPPONENTS, type ConferenceOpponent } from '../data/conferences';
+import { STARTER_SCHOOLS } from '../data/schools';
 import type { LeagueTeam, ScheduledGame, School } from '../types/game';
-import { winChance } from './ratings';
+import { computeTeamRating, winChance } from './ratings';
 
 /** Week 4 opens conference play for the rivals; the player starts a week later. */
 const FIRST_LEAGUE_WEEK = 4;
 
 export interface StandingsRow extends LeagueTeam {
   isPlayer: boolean;
+}
+
+/** Every team in a conference, playable or not, at its usual strength. */
+export function conferenceTeams(conferenceId: string): ConferenceOpponent[] {
+  const opponents = CONF_OPPONENTS[conferenceId];
+  const listed = new Set(opponents.map(({ name }) => name));
+  const others = STARTER_SCHOOLS.filter(
+    ({ name, conference }) => conference.id === conferenceId && !listed.has(name)
+  ).map((school) => ({
+    name: school.name,
+    mascot: school.mascot,
+    baseRating: computeTeamRating(school),
+  }));
+  return [...opponents, ...others];
 }
 
 /** Rivals in the order the player faces them, which also sets their own schedules. */

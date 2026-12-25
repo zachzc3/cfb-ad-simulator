@@ -10,7 +10,7 @@ import type {
   ScheduledGame,
   School,
 } from '../types/game';
-import { buildStandings, simulateLeague } from './league';
+import { buildStandings, conferenceTeams, simulateLeague } from './league';
 import { clamp, computeTeamRating, postseasonWinChance, simulateScore } from './ratings';
 
 const PLAYOFF_SIZE = 8;
@@ -58,22 +58,14 @@ export function startPostseason(
   const contenders = [...standings];
   const otherChampions: string[] = [];
 
-  for (const [conferenceId, opponents] of Object.entries(CONF_OPPONENTS)) {
+  for (const conferenceId of Object.keys(CONF_OPPONENTS)) {
     if (conferenceId === school.conference.id) continue;
-    const members = opponents.map(({ name, mascot, baseRating }) => ({
+    const { shortName } = STARTER_SCHOOLS.find((s) => s.conference.id === conferenceId)!.conference;
+    const members = conferenceTeams(conferenceId).map(({ name, mascot, baseRating }) => ({
       name,
       mascot,
       rating: clamp(baseRating + (Math.random() * 6 - 3), 42, 96),
     }));
-    let shortName = conferenceId;
-    for (const starter of STARTER_SCHOOLS.filter((s) => s.conference.id === conferenceId)) {
-      shortName = starter.conference.shortName;
-      members.push({
-        name: starter.name,
-        mascot: starter.mascot,
-        rating: computeTeamRating(starter),
-      });
-    }
 
     const teams = simulateLeague(members).map((team) => toPostseasonTeam(team, shortName));
     const title = playGame({ label: `${shortName} Championship`, teams: [teams[0], teams[1]] });

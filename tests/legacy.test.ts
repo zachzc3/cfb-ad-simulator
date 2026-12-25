@@ -63,7 +63,7 @@ describe('trophies', () => {
 
   it('match what the postseason really awarded', () => {
     for (let i = 0; i < 40; i++) {
-      const state = advanceTo(secureCareer(SCHOOL_IDS[i % 4]), 'coaching-carousel');
+      const state = advanceTo(secureCareer(SCHOOL_IDS[i % SCHOOL_IDS.length]), 'coaching-carousel');
       const { titleGame, bowl, champion } = state.postseason!;
       const { name } = state.school;
       const kinds = reviewLegacy(state).trophies.map((trophy) => trophy.kind);
@@ -91,6 +91,21 @@ describe('milestones', () => {
     const title = { postseasonResult: 'National champions' };
     expect(milestoneYear(careerWith('high-plains-u', [title]), 'underdog')).toBe(2026);
     expect(milestoneYear(careerWith('empire-state-u', [title]), 'underdog')).toBeUndefined();
+  });
+});
+
+describe('climbing', () => {
+  const title = { postseasonResult: 'SCC champions · No bowl', schoolName: 'Magnolia State' };
+
+  it('from an underdog to a power-conference title is a milestone', () => {
+    expect(milestoneYear(careerWith('high-plains-u', [{}, title]), 'long-climb')).toBe(2027);
+    expect(milestoneYear(careerWith('peachtree-u', [{}, title]), 'long-climb')).toBeUndefined();
+  });
+
+  it('is a second act only after a firing', () => {
+    expect(milestoneYear(careerWith('high-plains-u', [{}, title]), 'comeback')).toBe(2027);
+    const promoted = careerWith('high-plains-u', [{ movedUp: true }, title]);
+    expect(milestoneYear(promoted, 'comeback')).toBeUndefined();
   });
 });
 
