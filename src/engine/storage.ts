@@ -27,7 +27,11 @@ export function saveGame(state: GameState, slot: SlotId): void {
 
 /** Fills in fields added since a save was written, so older careers keep working. */
 function upgradeSave(saved: GameState): GameState {
-  return addDonors(addCoachMarket(addLeague(addDeadlines(saved))));
+  return addFollowUps(addDonors(addCoachMarket(addLeague(addDeadlines(saved)))));
+}
+
+function addFollowUps(saved: GameState): GameState {
+  return saved.followUps ? saved : { ...saved, followUps: [] };
 }
 
 function addDonors(saved: GameState): GameState {

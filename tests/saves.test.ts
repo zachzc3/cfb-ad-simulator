@@ -18,6 +18,7 @@ const ADDED_FIELDS: Array<Array<keyof GameState>> = [
   ['league'],
   ['candidates'],
   ['donors', 'outreach', 'complianceEvents'],
+  ['followUps'],
 ];
 
 describe('saves', () => {

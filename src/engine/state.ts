@@ -1,4 +1,5 @@
-import { EVENT_TEMPLATES } from '../data/events';
+import type { EventContext, EventTemplate } from '../data/eventTypes';
+import { EVENT_TEMPLATES, findFollowUp } from '../data/events';
 import type { CoachCandidate, FacilityProject } from '../data/operations';
 import { CONF_OPPONENTS } from '../data/conferences';
 import { STARTER_SCHOOLS } from '../data/schools';
@@ -155,39 +156,57 @@ export function generateSchedule(school: School): ScheduledGame[] {
   return [...nonConf, ...confGames].map((g, idx) => ({ ...g, week: idx + 1 }));
 }
 
-function createEventMessage(
-  year: number,
-  week: number,
-  phase: SeasonPhase,
-  seenEventIds: string[]
-): InboxMessage | null {
-  const eligible = EVENT_TEMPLATES.filter(
-    (evt) => evt.phases.includes(phase) && !seenEventIds.includes(evt.id)
-  );
-  const pool =
-    eligible.length > 0 ? eligible : EVENT_TEMPLATES.filter((evt) => evt.phases.includes(phase));
-  if (pool.length === 0) return null;
+/** Moves an event to the end of the list, which runs from oldest to newest. */
+function markSeen(seenEventIds: string[], { eventTemplateId }: InboxMessage): string[] {
+  if (!eventTemplateId) return seenEventIds;
+  return [...seenEventIds.filter((id) => id !== eventTemplateId), eventTemplateId];
+}
 
-  const picked = pool[Math.floor(Math.random() * pool.length)];
+function buildEventMessage(
+  template: EventTemplate,
+  context: EventContext,
+  followsUp?: string
+): InboxMessage {
+  const { year, week, phase } = context.clock;
+  const { body, choices } = template;
   return {
-    id: `${picked.id}-${year}-${phase}-${week}-${Math.floor(Math.random() * 1000)}`,
-    eventTemplateId: picked.id,
-    from: picked.from,
-    role: picked.role,
-    subject: picked.subject,
-    body: picked.body,
+    id: `${template.id}-${year}-${phase}-${week}-${Math.floor(Math.random() * 1000)}`,
+    eventTemplateId: template.id,
+    from: template.from,
+    role: template.role,
+    subject: template.subject,
+    body: typeof body === 'function' ? body(context) : body,
     week,
     year,
-    category: picked.category,
-    urgent: picked.urgent,
+    category: template.category,
+    urgent: template.urgent,
     read: false,
-    choices: picked.choices,
-    weeksLeft: picked.urgent ? 2 : 3,
+    choices: typeof choices === 'function' ? choices(context) : choices,
+    weeksLeft: template.urgent ? 2 : 3,
+    followsUp,
   };
 }
 
-function createInitialInbox(school: School, year: number): InboxMessage[] {
-  const firstEvent = createEventMessage(year, 1, 'offseason', []);
+/** Picks a fitting event the player hasn't seen, or else one they saw longest ago. */
+function createEventMessage(context: EventContext, seenEventIds: string[]): InboxMessage | null {
+  const fitting = EVENT_TEMPLATES.filter(
+    (evt) => evt.phases.includes(context.clock.phase) && (evt.when?.(context) ?? true)
+  );
+  if (fitting.length === 0) return null;
+  const unseen = fitting.filter((evt) => !seenEventIds.includes(evt.id));
+  const picked =
+    unseen.length > 0
+      ? unseen[Math.floor(Math.random() * unseen.length)]
+      : fitting.reduce((oldest, evt) =>
+          seenEventIds.indexOf(evt.id) < seenEventIds.indexOf(oldest.id) ? evt : oldest
+        );
+  return buildEventMessage(picked, context);
+}
+
+function createInitialInbox(context: EventContext, seenEventIds: string[]): InboxMessage[] {
+  const { school } = context;
+  const { year } = context.clock;
+  const firstEvent = createEventMessage(context, seenEventIds);
   const welcome: InboxMessage = {
     id: `welcome-board-${year}`,
     from: 'Dr. Elena Morales',
@@ -208,6 +227,7 @@ interface PriorCareer {
   year: number;
   history: SeasonSummary[];
   log: string[];
+  seenEventIds: string[];
 }
 
 export function createInitialGameState(schoolId?: string, prior?: PriorCareer): GameState {
@@ -215,21 +235,17 @@ export function createInitialGameState(schoolId?: string, prior?: PriorCareer): 
     STARTER_SCHOOLS.find((s) => s.id === schoolId) ?? STARTER_SCHOOLS[0];
   const school = structuredClone(template);
   const year = prior?.year ?? 2026;
-  const inbox = createInitialInbox(school, year);
-  const seenEventIds = inbox
-    .map((m) => m.eventTemplateId)
-    .filter((id): id is string => Boolean(id));
-
+  const clock: GameState['clock'] = { year, week: 1, phase: 'offseason' };
   const schedule = generateSchedule(school);
+  const seenBefore = prior?.seenEventIds ?? [];
+  // A new school starts fresh, so the first event doesn't react to the old one's results
+  const inbox = createInitialInbox({ school, schedule, history: [], clock }, seenBefore);
+  const seenEventIds = markSeen(seenBefore, inbox[0]);
 
   return {
     version: SAVE_VERSION,
     adName: 'Director',
-    clock: {
-      year,
-      week: 1,
-      phase: 'offseason',
-    },
+    clock,
     school,
     candidates: generateCandidates(school),
     schedule,
@@ -237,6 +253,7 @@ export function createInitialGameState(schoolId?: string, prior?: PriorCareer): 
     history: prior?.history ?? [],
     inbox,
     seenEventIds,
+    followUps: [],
     log: [
       `${year} Offseason, Wk 1: Named Athletic Director of ${school.name} (${school.archetype}).`,
       ...(prior?.log ?? []),
@@ -360,6 +377,12 @@ export function resolveInboxChoice(
       : m
   );
 
+  const { followUp } = choice;
+  const followUps =
+    followUp && Math.random() * 100 < followUp.chance
+      ? [...state.followUps, { eventId: followUp.eventId, followsUp: msg.subject }]
+      : state.followUps;
+
   // Refresh win probabilities for unplayed games after rating changes
   const nextSchedule = state.schedule.map((game) =>
     game.played
@@ -377,6 +400,7 @@ export function resolveInboxChoice(
     school: nextSchool,
     schedule: nextSchedule,
     inbox: nextInbox,
+    followUps,
     complianceEvents: recordCompliance(state, nextSchool, `${msg.subject}: ${choice.label}`),
     log: [entry, ...state.log].slice(0, 60),
   };
@@ -637,6 +661,7 @@ export function acceptJobOffer(state: GameState, schoolId: string): GameState {
     year: state.fired.year + 1,
     history: state.history,
     log: state.log,
+    seenEventIds: state.seenEventIds,
   });
 }
 
@@ -684,7 +709,8 @@ export function advanceWeek(state: GameState): GameState {
     const { subject, body } = postseasonStep.announcement;
     nextInbox = [postseasonMessage('selection-day', subject, body), ...nextInbox];
   }
-  let nextSeen = [...state.seenEventIds];
+  let nextSeen = state.seenEventIds;
+  let nextFollowUps = state.followUps;
 
   // If currently in regular season, simulate this week's game before moving clock
   if (state.clock.phase === 'regular-season') {
@@ -978,7 +1004,6 @@ export function advanceWeek(state: GameState): GameState {
     nextSchedule = generateSchedule(nextSchool);
     nextLeague = createLeague(nextSchedule);
     nextPostseason = undefined;
-    nextSeen = [];
     newLogs.push(`${nextClock.year} Season Open: New 12-game schedule released.`);
   }
 
@@ -989,10 +1014,22 @@ export function advanceWeek(state: GameState): GameState {
     (nextClock.phase === 'regular-season' && (nextClock.week === 4 || nextClock.week === 8));
 
   if (shouldSpawnEvent && !fired) {
-    const evt = createEventMessage(nextClock.year, nextClock.week, nextClock.phase, nextSeen);
+    const context: EventContext = {
+      school: nextSchool,
+      schedule: nextSchedule,
+      history: nextHistory,
+      clock: nextClock,
+    };
+    // A waiting consequence takes the place of a new event
+    const [due, ...waiting] = nextFollowUps;
+    const template = due && findFollowUp(due.eventId);
+    nextFollowUps = waiting;
+    const evt = template
+      ? buildEventMessage(template, context, due.followsUp)
+      : createEventMessage(context, nextSeen);
     if (evt) {
       nextInbox = [evt, ...nextInbox];
-      if (evt.eventTemplateId) nextSeen.push(evt.eventTemplateId);
+      if (!template) nextSeen = markSeen(nextSeen, evt);
     }
   }
 
@@ -1019,6 +1056,7 @@ export function advanceWeek(state: GameState): GameState {
     history: nextHistory,
     inbox: closeMootDecisions(nextInbox, nextSchool.headCoach.name),
     seenEventIds: nextSeen,
+    followUps: nextFollowUps,
     log: [...newLogs, ...state.log].slice(0, 60),
   };
 }
