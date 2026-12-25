@@ -3,6 +3,7 @@ import { createDonors } from './boosters';
 import { contractBuyout, generateCandidates } from './coaches';
 import { createLeague, playLeagueWeek } from './league';
 import { reviewLegacy } from './legacy';
+import { createRoster } from './recruiting';
 import { SAVE_VERSION, isPendingDecision } from './state';
 
 export const SLOTS = [1, 2, 3] as const;
@@ -30,7 +31,16 @@ export function saveGame(state: GameState, slot: SlotId): boolean {
 
 /** Fills in fields added since a save was written, so older careers keep working. */
 export function upgradeSave(saved: GameState): GameState {
-  return addLegacy(addFollowUps(addDonors(addCoachMarket(addLeague(addDeadlines(saved))))));
+  return addRoster(
+    addLegacy(addFollowUps(addDonors(addCoachMarket(addLeague(addDeadlines(saved))))))
+  );
+}
+
+/** Starts older careers with a typical roster, which leaves their team rating as it was. */
+function addRoster(saved: GameState): GameState {
+  if (saved.school.roster) return saved;
+  const roster = createRoster(saved.school, saved.clock.year);
+  return { ...saved, school: { ...saved.school, roster } };
 }
 
 function addLegacy(saved: GameState): GameState {

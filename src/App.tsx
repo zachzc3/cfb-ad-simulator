@@ -12,6 +12,7 @@ import { GuideCard } from './components/GuideCard';
 import { InboxView } from './components/InboxView';
 import { LegacyView } from './components/LegacyView';
 import { NewCareerView } from './components/NewCareerView';
+import { RecruitingView } from './components/RecruitingView';
 import { ScheduleView } from './components/ScheduleView';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
@@ -33,6 +34,7 @@ import { holdFundraisingDrive, holdPressConference, type PressLine } from './eng
 import { createBackup, readBackup } from './engine/backup';
 import { currentStep, hideGuide, readStep, startGuide } from './engine/guide';
 import { chooseGoal, reviewLegacy } from './engine/legacy';
+import { fundRecruiting, payPlayer } from './engine/recruiting';
 import { nextPostseasonGame } from './engine/postseason';
 import {
   SLOTS,
@@ -267,6 +269,13 @@ export function App() {
             state={state}
             onAdjustBudget={handleAdjustBudget}
             onResolveChoice={handleResolveChoice}
+          />
+        )}
+        {state.activeTab === 'recruiting' && (
+          <RecruitingView
+            state={state}
+            onFund={(plan) => setState((prev) => fundRecruiting(prev, plan))}
+            onPayPlayer={(list, id) => setState((prev) => payPlayer(prev, list, id))}
           />
         )}
         {state.activeTab === 'legacy' && (

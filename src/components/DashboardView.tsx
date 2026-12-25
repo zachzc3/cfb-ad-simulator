@@ -24,6 +24,7 @@ export function DashboardView({ state, onNavigate }: DashboardViewProps) {
   const postseasonGame = nextPostseasonGame(state);
   const postseasonOpponent = postseasonGame?.teams.find((team) => !team.isPlayer);
 
+  const leaving = school.roster?.portal?.leaving.length ?? 0;
   const goal = goalStatus(state);
 
   const meters = [
@@ -62,6 +63,18 @@ export function DashboardView({ state, onNavigate }: DashboardViewProps) {
             ? `Win ${school.expectationWins} games or get Board confidence to 40% by season’s end, or you’re fired.`
             : 'Get Board confidence to 40% by season’s end, or you’ll be on a final notice.'}
         </div>
+      )}
+
+      {leaving > 0 && (
+        <button type="button" className="goal-strip" onClick={() => onNavigate('recruiting')}>
+          <span>
+            <strong>Transfer portal:</strong> {leaving} key player{leaving === 1 ? '' : 's'} about to
+            leave
+          </span>
+          <span className="goal-link">
+            Make offers <ArrowRight size={14} />
+          </span>
+        </button>
       )}
 
       <button type="button" className="goal-strip" onClick={() => onNavigate('legacy')}>

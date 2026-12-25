@@ -11,7 +11,8 @@ export type OfficeTab =
   | 'conference'
   | 'boosters'
   | 'compliance'
-  | 'legacy';
+  | 'legacy'
+  | 'recruiting';
 
 export type SeasonPhase =
   | 'offseason'
@@ -104,6 +105,39 @@ export interface School {
     losses: number;
     confWins: number;
     confLosses: number;
+  };
+  /** Added when an AD takes the job. The school lists don't have one. */
+  roster?: Roster;
+}
+
+export interface SigningClass {
+  year: number;
+  quality: number; // team-rating points above or below the school's usual class
+  rank: number;
+}
+
+export interface StarPlayer {
+  id: string;
+  name: string;
+  position: string;
+  year: number; // 1 freshman to 4 senior
+  impact: number; // 1-4
+}
+
+export interface PortalPlayer extends StarPlayer {
+  price: number;
+}
+
+export interface Roster {
+  classes: SigningClass[]; // newest first, one for each year on campus
+  stars: StarPlayer[];
+  /** This year's paid recruiting push. */
+  plan?: 'extra' | 'all-in';
+  /** Open from the end of the season until the new year. */
+  portal?: {
+    leaving: PortalPlayer[];
+    available: PortalPlayer[];
+    signed: StarPlayer[];
   };
 }
 

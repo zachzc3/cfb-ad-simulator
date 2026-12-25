@@ -19,6 +19,7 @@ const PAGES: Record<OfficeTab, string> = {
   boosters: 'Boosters &amp; Media',
   compliance: 'Compliance &amp; Risk',
   legacy: 'Your Legacy',
+  recruiting: 'Recruiting &amp; Roster',
 };
 const TABS = Object.entries(PAGES) as Array<[OfficeTab, string]>;
 

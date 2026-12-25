@@ -78,6 +78,8 @@ function isPlayable(career: GameState): boolean {
 
   const fresh = createInitialGameState(school.id);
   if (!hasShapeOf({ ...fresh, outreach: {} }, career)) return false;
+  const roster = fresh.school.roster!;
+  const portal = career.school.roster!.portal;
   const lists: Array<[sample: unknown, items: unknown[]]> = [
     [fresh.schedule[0], career.schedule],
     [fresh.league[0], career.league],
@@ -87,6 +89,12 @@ function isPlayable(career: GameState): boolean {
     [SAMPLE_CHOICE, career.inbox.flatMap((msg) => msg?.choices ?? [])],
     [SAMPLE_SEASON, career.history],
     ['', career.log],
+    [roster.classes[0], career.school.roster!.classes],
+    [
+      roster.stars[0],
+      [...career.school.roster!.stars, ...(portal?.signed ?? [])],
+    ],
+    [{ ...roster.stars[0], price: 0 }, [...(portal?.leaving ?? []), ...(portal?.available ?? [])]],
   ];
   if (!lists.every(([sample, items]) => items.every((item) => hasShapeOf(sample, item)))) {
     return false;
