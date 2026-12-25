@@ -125,6 +125,8 @@ export interface DecisionChoice {
   /** Makes the choice a gamble: `effects` apply on a win, these on a loss. */
   gamble?: { winChance: number; loseEffects: DecisionEffect; loseText: string };
   minCash?: number;
+  /** An event this choice may lead to later, and the percent chance that it does. */
+  followUp?: { eventId: string; chance: number };
 }
 
 export interface InboxMessage {
@@ -144,6 +146,7 @@ export interface InboxMessage {
   resolvedOutcome?: string;
   weeksLeft?: number; // calendar advances left before the decision lapses
   expired?: boolean;
+  followsUp?: string; // subject of the earlier decision that led here
   coachName?: string; // the decision is moot once this coach is gone
   ifIgnored?: { effects: DecisionEffect; coachLeaves?: boolean; outcomeText: string };
 }
@@ -273,7 +276,9 @@ export interface GameState {
   postseason?: Postseason;
   history: SeasonSummary[];
   inbox: InboxMessage[];
-  seenEventIds: string[];
+  seenEventIds: string[]; // oldest first
+  /** Consequences waiting for the next chance to arrive. */
+  followUps: Array<{ eventId: string; followsUp: string }>;
   log: string[];
   activeTab: OfficeTab;
   /** Only in saves from before save slots. */

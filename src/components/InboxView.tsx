@@ -108,6 +108,9 @@ export function InboxView({
                   </div>
                 </div>
 
+                {msg.followsUp && (
+                  <p className="inbox-follow-up">Because of your earlier decision: {msg.followsUp}</p>
+                )}
                 <p className="inbox-card-body">{msg.body}</p>
 
                 {needsAction && (

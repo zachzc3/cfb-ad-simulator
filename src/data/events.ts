@@ -1,18 +1,9 @@
-import type { DecisionChoice, InboxMessage, SeasonPhase } from '../types/game';
+import { CALENDAR_EVENTS } from './calendarEvents';
+import { lastSeasonMargin, streak, type EventTemplate } from './eventTypes';
+import { FOLLOW_UP_EVENTS } from './followUpEvents';
+import { SEASON_EVENTS } from './seasonEvents';
 
-export interface EventTemplate {
-  id: string;
-  phases: SeasonPhase[];
-  from: string;
-  role: string;
-  subject: string;
-  body: string;
-  category: InboxMessage['category'];
-  urgent: boolean;
-  choices: DecisionChoice[];
-}
-
-export const EVENT_TEMPLATES: EventTemplate[] = [
+const CORE_EVENTS: EventTemplate[] = [
   {
     id: 'portal-qb-nil',
     phases: ['offseason', 'spring'],
@@ -101,6 +92,7 @@ export const EVENT_TEMPLATES: EventTemplate[] = [
   {
     id: 'coach-extension-rumor',
     phases: ['spring', 'regular-season'],
+    when: ({ school }) => !school.headCoach.isInterim && school.headCoach.hotSeat < 50,
     from: 'Rick Mercer',
     role: 'Head Coach Agent',
     subject: 'Quiet Inquiry About a Contract Extension',
@@ -166,6 +158,7 @@ export const EVENT_TEMPLATES: EventTemplate[] = [
           boosterSupport: 4,
           boardConfidence: -3,
         },
+        followUp: { eventId: 'booster-contact-exposed', chance: 60 },
       },
     ],
   },
@@ -250,6 +243,7 @@ export const EVENT_TEMPLATES: EventTemplate[] = [
   {
     id: 'midseason-heat',
     phases: ['regular-season'],
+    when: (context) => streak(context) < 0,
     from: 'Harlan Vance',
     role: 'Lead Booster, Summit Club',
     subject: 'Message Boards Are Boiling Over',
@@ -284,6 +278,8 @@ export const EVENT_TEMPLATES: EventTemplate[] = [
   {
     id: 'bowl-hospitality',
     phases: ['postseason', 'coaching-carousel'],
+    when: (context) =>
+      context.school.record.wins >= 6 || (lastSeasonMargin(context) ?? -1) >= 0,
     from: 'Conference Office',
     role: 'Director of Championships',
     subject: 'Postseason Branding & Media Push',
@@ -351,3 +347,14 @@ export const EVENT_TEMPLATES: EventTemplate[] = [
     ],
   },
 ];
+
+/** Events that can come up on their own. */
+export const EVENT_TEMPLATES: EventTemplate[] = [
+  ...CORE_EVENTS,
+  ...SEASON_EVENTS,
+  ...CALENDAR_EVENTS,
+];
+
+export function findFollowUp(id: string): EventTemplate | undefined {
+  return FOLLOW_UP_EVENTS.find((event) => event.id === id);
+}
