@@ -56,6 +56,22 @@ const isUnderdog = (schoolName: string) =>
 
 const count = (seasons: Season[], test: (season: Season) => boolean) => seasons.filter(test).length;
 
+const schoolTier = (schoolName: string) =>
+  STARTER_SCHOOLS.find((school) => school.name === schoolName)?.conference.tier;
+
+/** Changing schools means a firing, unless the AD left for a bigger job. */
+const wasFiredAfter = (season: Season, nextSchoolName: string) =>
+  season.schoolName !== nextSchoolName && !season.movedUp;
+
+/** The seasons after the first firing. */
+function secondAct(seasons: Season[]): Season[] {
+  const firing = seasons.findIndex(
+    (season, index) =>
+      index < seasons.length - 1 && wasFiredAfter(season, seasons[index + 1].schoolName)
+  );
+  return firing === -1 ? [] : seasons.slice(firing + 1);
+}
+
 /** How many of the latest seasons in a row pass the test. */
 function currentRun(seasons: Season[], test: (season: Season) => boolean): number {
   let run = 0;
@@ -158,11 +174,29 @@ const MILESTONES: Milestone[] = [
   {
     id: 'comeback',
     label: 'Second Act',
-    description: 'Win a conference title at a new school after being fired',
+    description: 'Win a conference title after being fired',
     points: 30,
     target: 1,
+    progress: (s) => count(secondAct(s), (season) => won(season, 'conference')),
+  },
+  {
+    id: 'moving-up',
+    label: 'Moving Up',
+    description: 'Leave for a job at a bigger program',
+    points: 10,
+    target: 1,
+    progress: (s) => count(s, (season) => season.movedUp === true),
+  },
+  {
+    id: 'long-climb',
+    label: 'The Long Climb',
+    description: 'Start at an underdog and win a power-conference title',
+    points: 40,
+    target: 1,
     progress: (s) =>
-      count(s, (season) => won(season, 'conference') && season.schoolName !== s[0].schoolName),
+      isUnderdog(s[0].schoolName)
+        ? count(s, (season) => won(season, 'conference') && schoolTier(season.schoolName) === 'power')
+        : 0,
   },
   {
     id: 'ten-seasons',
@@ -326,13 +360,10 @@ export function reviewLegacy(career: Career): Legacy {
     const goal = findGoal(id);
     return goal ? [{ label: goal.label, year, points: goal.points }] : [];
   });
-  // Changing schools only happens after a firing
-  const moves = seasons.filter(
-    (season, index) => index > 0 && season.schoolName !== seasons[index - 1].schoolName
-  ).length;
-  const movedSinceLastSeason =
-    seasons.length > 0 && seasons[seasons.length - 1].schoolName !== career.school.name;
-  const firings = moves + Number(movedSinceLastSeason) + Number(Boolean(career.fired));
+  const firings =
+    seasons.filter((season, index) =>
+      wasFiredAfter(season, seasons[index + 1]?.schoolName ?? career.school.name)
+    ).length + Number(Boolean(career.fired));
   const sum = (items: Array<{ points: number }>) =>
     items.reduce((total, { points }) => total + points, 0);
 

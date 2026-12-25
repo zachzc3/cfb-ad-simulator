@@ -1,7 +1,8 @@
+import { STARTER_SCHOOLS } from '../src/data/schools';
 import { advanceWeek, createInitialGameState, isPendingDecision } from '../src/engine/state';
 import type { GameState, InboxMessage, SeasonPhase } from '../src/types/game';
 
-export const SCHOOL_IDS = ['cascadia-state', 'empire-state-u', 'gulf-coastal', 'high-plains-u'];
+export const SCHOOL_IDS = STARTER_SCHOOLS.map((school) => school.id);
 export const SAVE_KEY = 'cfb-ad-simulator-save';
 
 /** Advances until the given phase and week, and fails if that never comes. */

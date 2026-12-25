@@ -1,7 +1,7 @@
 import type { EventContext, EventTemplate } from '../data/eventTypes';
 import { EVENT_TEMPLATES, findFollowUp } from '../data/events';
 import type { CoachCandidate, FacilityProject } from '../data/operations';
-import { CONF_OPPONENTS } from '../data/conferences';
+import { RIVALS } from '../data/conferences';
 import { STARTER_SCHOOLS } from '../data/schools';
 import { createDonors, creditNilWish, grantWish, reviewDonors } from './boosters';
 import {
@@ -24,8 +24,9 @@ import {
   projectNil,
   transferGoodwill,
 } from './economy';
+import { createJobOffer, findSmallerPrograms } from './jobs';
 import { GOAL_REWARD, closeSeasonLegacy } from './legacy';
-import { createLeague, playLeagueWeek } from './league';
+import { conferenceTeams, createLeague, playLeagueWeek } from './league';
 import { playPostseasonWeek, startPostseason } from './postseason';
 import { calculateWinProbability, clamp, computeTeamRating, simulateScore } from './ratings';
 import type {
@@ -127,7 +128,7 @@ export function generateSchedule(school: School): ScheduledGame[] {
       };
     });
 
-  const confPool = CONF_OPPONENTS[school.conference.id] ?? CONF_OPPONENTS['pac-horizon'];
+  const confPool = conferenceTeams(school.conference.id).filter(({ name }) => name !== school.name);
   const original = STARTER_SCHOOLS.find((s) => s.id === school.id) ?? school;
   const rivalShift = (teamBase - computeTeamRating(original)) * RIVAL_RESPONSE;
   const confGames = confPool.map((opp, idx) => {
@@ -140,7 +141,7 @@ export function generateSchedule(school: School): ScheduledGame[] {
       opponentRating: oppRating,
       isConference: true,
       isHome,
-      isRivalry: Boolean(opp.rivalry),
+      isRivalry: opp.name === RIVALS[school.id],
       played: false,
       winProbability: calculateWinProbability(school, oppRating, isHome),
     };
@@ -366,6 +367,7 @@ export function resolveInboxChoice(
   const choice = msg.choices?.find((c) => c.id === choiceId);
   if (!choice) return state;
   if (choice.minCash && state.school.financials.cashOnHand < choice.minCash) return state;
+  if (choice.takeJob) return takeBiggerJob(state, choice.takeJob);
 
   const lost = choice.gamble !== undefined && Math.random() * 100 >= choice.gamble.winChance;
   const nextSchool = applyDecisionEffects(
@@ -648,25 +650,25 @@ function fadeGoodwill(confidence: number): number {
   return Math.round(BOARD_NEUTRAL_LEVEL + (confidence - BOARD_NEUTRAL_LEVEL) * GOODWILL_KEPT);
 }
 
-/** Up to two smaller programs willing to hire an AD fired from this school. */
-function findJobOffers(schoolId: string): string[] {
-  const current = STARTER_SCHOOLS.find((s) => s.id === schoolId);
-  if (!current) return [];
-  return STARTER_SCHOOLS.filter((s) => s.prestige < current.prestige)
-    .sort((a, b) => b.prestige - a.prestige)
-    .slice(0, 2)
-    .map((s) => s.id);
-}
-
-export function acceptJobOffer(state: GameState, schoolId: string): GameState {
-  if (!state.fired?.offerSchoolIds.includes(schoolId)) return state;
+/** Starts at another school the year after the latest season, with the career so far. */
+function startAt(schoolId: string, state: GameState, history: SeasonSummary[]): GameState {
   return createInitialGameState(schoolId, {
-    year: state.fired.year + 1,
-    history: state.history,
+    year: history[0].year + 1,
+    history,
     log: state.log,
     seenEventIds: state.seenEventIds,
     legacy: state.legacy,
   });
+}
+
+export function acceptJobOffer(state: GameState, schoolId: string): GameState {
+  if (!state.fired?.offerSchoolIds.includes(schoolId)) return state;
+  return startAt(schoolId, state, state.history);
+}
+
+function takeBiggerJob(state: GameState, schoolId: string): GameState {
+  const [lastSeason, ...earlier] = state.history;
+  return startAt(schoolId, state, [{ ...lastSeason, movedUp: true }, ...earlier]);
 }
 
 export function advanceWeek(state: GameState): GameState {
@@ -985,11 +987,13 @@ export function advanceWeek(state: GameState): GameState {
         schoolName: nextSchool.name,
         wins,
         losses,
-        offerSchoolIds: findJobOffers(nextSchool.id),
+        offerSchoolIds: findSmallerPrograms(nextSchool.id),
       };
       newLogs.push(`${state.clock.year}: Fired as Athletic Director of ${nextSchool.name}.`);
     } else {
       nextBoardStatus = review;
+      const offer = review === 'secure' && createJobOffer(nextSchool, nextHistory, nextClock);
+      if (offer) nextInbox = [offer, ...nextInbox];
       if (review !== 'secure') {
         const isUltimatum = review === 'ultimatum';
         nextInbox = [

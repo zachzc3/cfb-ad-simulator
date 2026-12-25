@@ -1,7 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { FACILITY_PROJECTS } from '../src/data/operations';
 import {
-  acceptJobOffer,
   advanceWeek,
   allocateCashToNil,
   createInitialGameState,
@@ -11,14 +9,14 @@ import {
   upgradeFacility,
 } from '../src/engine/state';
 import type { DecisionChoice, GameState } from '../src/types/game';
-import { SCHOOL_IDS, pendingDecisions } from './helpers';
+import { pendingDecisions } from './helpers';
 
-const CAREERS = 40;
+export const CAREERS = 40;
 const SEASONS = 10;
 
 type Answer = (choices: DecisionChoice[]) => DecisionChoice;
 
-const careful: Answer = (choices) => {
+export const careful: Answer = (choices) => {
   const score = ({ effects }: DecisionChoice) =>
     (effects.boardConfidence ?? 0) * 1.2 +
     (effects.fanMorale ?? 0) * 0.5 +
@@ -29,9 +27,9 @@ const careful: Answer = (choices) => {
     (effects.nilCollectivePool ?? 0) / 600_000;
   return [...choices].sort((a, b) => score(b) - score(a))[0];
 };
-const random: Answer = (choices) => choices[Math.floor(Math.random() * choices.length)];
+export const random: Answer = (choices) => choices[Math.floor(Math.random() * choices.length)];
 
-function answerInbox(start: GameState, answer: Answer): GameState {
+export function answerInbox(start: GameState, answer: Answer): GameState {
   let state = start;
   for (const msg of pendingDecisions(start)) {
     const cash = state.school.financials.cashOnHand;
@@ -41,7 +39,7 @@ function answerInbox(start: GameState, answer: Answer): GameState {
   return state;
 }
 
-function staffCoach(state: GameState): GameState {
+export function staffCoach(state: GameState): GameState {
   const coach = state.school.headCoach;
   if (coach.isInterim) {
     // The best coach who costs about what the school already pays
@@ -55,7 +53,7 @@ function staffCoach(state: GameState): GameState {
 }
 
 /** Tops up the NIL pool and improves the stadium, keeping some cash back. */
-function invest(start: GameState): GameState {
+export function invest(start: GameState): GameState {
   if (start.clock.phase !== 'preseason' || start.clock.week !== 2) return start;
   const opening = createInitialGameState(start.school.id).school.financials;
   let state = start;
@@ -82,8 +80,9 @@ function assertValid(state: GameState): void {
   }
 }
 
-/** Plays many careers and returns the ones that ended in a firing. */
-function firedCareers(schoolId: string, answer?: Answer, careers = CAREERS): GameState[] {
+/** Plays many careers and returns the ones that ended in a firing. The test files share this
+ * code but run side by side, because playing the careers is slow. */
+export function firedCareers(schoolId: string, answer?: Answer, careers = CAREERS): GameState[] {
   const fired: GameState[] = [];
   for (let i = 0; i < careers; i++) {
     let state = createInitialGameState(schoolId);
@@ -97,31 +96,3 @@ function firedCareers(schoolId: string, answer?: Answer, careers = CAREERS): Gam
   }
   return fired;
 }
-
-// Wide limits on purpose: these should fail when the game breaks, not when it is tuned.
-describe.each(SCHOOL_IDS)('ten-season careers at %s', (id) => {
-  it('punish an AD who ignores everything', () => {
-    const fired = firedCareers(id);
-    expect(fired.length).toBeGreaterThan(CAREERS * 0.85);
-
-    for (const state of fired) {
-      expect(advanceWeek(state)).toBe(state);
-      for (const offer of state.fired!.offerSchoolIds) {
-        const next = acceptJobOffer(state, offer);
-        expect(next.fired).toBeUndefined();
-        expect(next.clock.year).toBe(state.fired!.year + 1);
-        expect(next.history).toHaveLength(state.history.length);
-      }
-    }
-  });
-
-  it('are risky, but not hopeless, with random answers', () => {
-    // The toughest school fires about two in three, so this needs a bigger sample
-    const fired = firedCareers(id, random, 120).length;
-    expect(fired).toBeLessThan(120 * 0.85);
-  });
-
-  it('are safe for a careful AD', () => {
-    expect(firedCareers(id, careful).length).toBeLessThan(CAREERS * 0.25);
-  });
-});

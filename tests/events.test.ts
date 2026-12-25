@@ -90,7 +90,7 @@ describe('events during a career', () => {
   it('all come up sooner or later', () => {
     const seen = new Set<string | undefined>();
     for (let i = 0; i < 24; i++) {
-      for (const msg of playDecisions(SCHOOL_IDS[i % 4], 10)) seen.add(msg.eventTemplateId);
+      for (const msg of playDecisions(SCHOOL_IDS[i % SCHOOL_IDS.length], 10)) seen.add(msg.eventTemplateId);
     }
     expect(ALL_EVENTS.map((event) => event.id).filter((id) => !seen.has(id))).toEqual([]);
   });

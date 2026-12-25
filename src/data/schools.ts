@@ -1,4 +1,5 @@
 import type { School } from '../types/game';
+import { EXPANSION_SCHOOLS } from './expansionSchools';
 
 export const STARTER_SCHOOLS: School[] = [
   {
@@ -217,4 +218,5 @@ export const STARTER_SCHOOLS: School[] = [
     },
     record: { wins: 0, losses: 0, confWins: 0, confLosses: 0 },
   },
+  ...EXPANSION_SCHOOLS,
 ];
