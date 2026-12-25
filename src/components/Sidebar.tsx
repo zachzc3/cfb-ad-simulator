@@ -10,6 +10,7 @@ import {
   Mail,
   ShieldAlert,
   Trophy,
+  UserPlus,
   Users,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
@@ -28,6 +29,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'finances', label: 'Budget & Finance', icon: DollarSign, section: 'front-office' },
   { id: 'legacy', label: 'Legacy', icon: Award, section: 'front-office' },
   { id: 'coaching', label: 'Coaching Staff', icon: Users, section: 'football' },
+  { id: 'recruiting', label: 'Recruiting', icon: UserPlus, section: 'football' },
   { id: 'nil', label: 'NIL & Rev Share', icon: Trophy, section: 'football' },
   { id: 'schedule', label: 'Schedule', icon: Calendar, section: 'football' },
   { id: 'facilities', label: 'Facilities', icon: Building2, section: 'football' },

@@ -85,7 +85,7 @@ export const GUIDE_STEPS: GuideStep[] = [
   {
     id: 'review',
     title: 'That’s a full season',
-    text: 'Your season review is in the inbox. This is also the time to hire or extend a coach. From here on, the program is yours.',
+    text: 'Your season review is in the inbox. This is also the time to hire or extend a coach, and to keep players from transferring on the Recruiting page. From here on, the program is yours.',
     page: { tab: 'inbox', label: 'Open inbox' },
   },
 ];

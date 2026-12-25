@@ -58,7 +58,7 @@ export function coachOutlook(age: number): CoachOutlook {
   return age <= 56 ? 'In their prime' : 'Fading';
 }
 
-function randomName(taken: Set<string>): string {
+export function randomName(taken: Set<string>): string {
   let name = '';
   do name = `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)}`;
   while (taken.has(name));

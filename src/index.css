@@ -1465,3 +1465,46 @@ button {
 .career-head > div:first-child {
   flex: 1 1 260px;
 }
+
+/* Recruiting */
+.portal-card {
+  margin-bottom: 16px;
+  border-color: var(--warning);
+}
+
+.portal-heading {
+  margin: 14px 0 8px;
+  font-size: 13.5px;
+}
+
+.player-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.player-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.player-row:last-child {
+  border-bottom: 0;
+}
+
+.player-side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+@media (min-width: 961px) {
+  .two-col.even {
+    grid-template-columns: 1fr 1fr;
+  }
+}

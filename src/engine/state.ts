@@ -29,6 +29,7 @@ import { GOAL_REWARD, closeSeasonLegacy } from './legacy';
 import { conferenceTeams, createLeague, playLeagueWeek } from './league';
 import { playPostseasonWeek, startPostseason } from './postseason';
 import { calculateWinProbability, clamp, computeTeamRating, simulateScore } from './ratings';
+import { PROGRAM_COUNT, createRoster, openPortal, turnOverRoster } from './recruiting';
 import type {
   BoardStatus,
   DecisionEffect,
@@ -238,6 +239,7 @@ export function createInitialGameState(schoolId?: string, prior?: PriorCareer): 
     STARTER_SCHOOLS.find((s) => s.id === schoolId) ?? STARTER_SCHOOLS[0];
   const school = structuredClone(template);
   const year = prior?.year ?? 2026;
+  school.roster = createRoster(school, year);
   const clock: GameState['clock'] = { year, week: 1, phase: 'offseason' };
   const schedule = generateSchedule(school);
   const seenBefore = prior?.seenEventIds ?? [];
@@ -937,6 +939,21 @@ export function advanceWeek(state: GameState): GameState {
       newLogs.push(`${state.clock.year} Donors: let down ${donorReview.unhappy.join(', ')}.`);
     }
 
+    openPortal(nextSchool);
+    const leaving = nextSchool.roster?.portal?.leaving ?? [];
+    if (leaving.length > 0) {
+      nextInbox = [
+        reviewMessage('portal-open', {
+          from: 'Jordan Ellis',
+          role: 'Director of Player Personnel',
+          subject: `${leaving.length === 1 ? 'A Key Player Is' : `${leaving.length} Key Players Are`} in the Transfer Portal`,
+          body: `${leaving.map(({ name, position }) => `${name} (${position.toLowerCase()})`).join(', ')} will leave unless we pay to keep ${leaving.length === 1 ? 'this player' : 'them'}. You have two weeks. Go to the Recruiting page to make offers or sign transfers from other schools.`,
+          category: 'nil',
+        }),
+        ...nextInbox,
+      ];
+    }
+
     // The hiring market opens, and this year's coach grows, ages, retires or gets courted
     nextCandidates = generateCandidates(nextSchool);
     const coach = nextSchool.headCoach;
@@ -1032,6 +1049,34 @@ export function advanceWeek(state: GameState): GameState {
         coach.contractYearsRemaining -= 1;
         coach.buyout = contractBuyout(coach);
       }
+    }
+    const roster = nextHistory[0] && turnOverRoster(nextSchool, nextHistory[0]);
+    if (roster) {
+      const { signing, graduated, left, joined, emerged } = roster;
+      const names = (players: Array<{ name: string }>) => players.map(({ name }) => name).join(', ');
+      const news = [
+        `We signed the No. ${signing.rank} class out of ${PROGRAM_COUNT}. It will matter most in two to three years.`,
+        graduated.length > 0 && `Graduated: ${names(graduated)}.`,
+        left.length > 0 && `Transferred out: ${names(left)}.`,
+        joined.length > 0 && `Transferred in: ${names(joined)}.`,
+        emerged.length > 0 && `New key players: ${names(emerged)}.`,
+      ];
+      nextInbox = [
+        {
+          id: `signing-day-${signing.year}`,
+          from: 'Jordan Ellis',
+          role: 'Director of Player Personnel',
+          subject: `Signing Day: No. ${signing.rank} Class`,
+          body: news.filter(Boolean).join(' '),
+          week: nextClock.week,
+          year: nextClock.year,
+          category: 'nil',
+          urgent: false,
+          read: false,
+        },
+        ...nextInbox,
+      ];
+      newLogs.push(`${signing.year} Signing Day: No. ${signing.rank} class of ${PROGRAM_COUNT}.`);
     }
     nextSchedule = generateSchedule(nextSchool);
     nextLeague = createLeague(nextSchedule);
