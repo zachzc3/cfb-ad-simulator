@@ -1,4 +1,4 @@
-import type { Roster, School } from '../types/game';
+import type { Roster, School, ScheduledGame } from '../types/game';
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, Math.round(value)));
@@ -50,6 +50,18 @@ export function calculateWinProbability(
   isHome: boolean
 ): number {
   return winChance(computeTeamRating(school), opponentRating, isHome ? 4 : -2);
+}
+
+/** Rating points that going all in adds for the rivalry game. */
+const RIVALRY_PUSH = 2;
+
+/** Percent chance to win a game on the schedule. */
+export function gameWinChance(
+  school: School,
+  game: Pick<ScheduledGame, 'opponentRating' | 'isHome' | 'rivalryPlan'>
+): number {
+  const push = game.rivalryPlan === 'push' ? RIVALRY_PUSH : 0;
+  return calculateWinProbability(school, game.opponentRating - push, game.isHome);
 }
 
 /** Percent chance that a team wins. The edge is home-field points; 0 is a neutral site. */

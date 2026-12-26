@@ -199,6 +199,10 @@ export interface DecisionChoice {
   /** An event this choice may lead to later, and the percent chance that it does. */
   followUp?: { eventId: string; chance: number };
   takeJob?: string; // id of the school this choice moves the AD to
+  /** Sets the plan for the rivalry game. A bet pays off or costs once it's played. */
+  rivalryPlan?:
+    | { kind: 'push' }
+    | { kind: 'bet'; ifWon: DecisionEffect; ifLost: DecisionEffect };
 }
 
 export interface InboxMessage {
@@ -243,6 +247,8 @@ export interface ScheduledGame {
   result?: 'W' | 'L';
   winProbability?: number; // 0-100 snapshot
   recap?: GameRecap;
+  /** How the AD chose to handle rivalry week. */
+  rivalryPlan?: 'push' | 'bet';
 }
 
 export interface SeasonSummary {
@@ -261,6 +267,7 @@ export interface SeasonSummary {
   movedUp?: boolean;
   awards?: Award[]; // missing in seasons from before awards
   beatRival?: boolean; // missing in seasons from before it was recorded
+  rivalScore?: [us: number, them: number];
 }
 
 export interface GameClock {

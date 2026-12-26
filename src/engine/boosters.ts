@@ -9,7 +9,7 @@ import type {
   School,
 } from '../types/game';
 import { NORMAL_DONOR_MOOD, donationBaseline } from './economy';
-import { calculateWinProbability, clamp } from './ratings';
+import { clamp, gameWinChance } from './ratings';
 
 const WISH_GRANTED = { mood: 15, support: 3 };
 const WISH_MISSED = { mood: -12, support: -2 };
@@ -174,7 +174,7 @@ export function holdFundraisingDrive(state: GameState, target: 'cash' | 'nil'): 
         ? game
         : {
             ...game,
-            winProbability: calculateWinProbability(school, game.opponentRating, game.isHome),
+            winProbability: gameWinChance(school, game),
           }
     ),
     outreach: { ...state.outreach, driveYear: state.clock.year },

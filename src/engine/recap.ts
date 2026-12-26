@@ -1,4 +1,5 @@
 import type { GameRecap, GameState, PostseasonGame, School, StarPlayer } from '../types/game';
+import { describeSeries, type RivalrySeries } from './rivalry';
 import { describeStats, type GameStats } from './stats';
 
 const pick = <T>(items: T[]): T => items[Math.floor(Math.random() * items.length)];
@@ -9,6 +10,9 @@ const LONG_SHOT = 35;
 const FAVORITE = 65;
 const BOWL_WINS = 6;
 
+/** The series after the game, and who had the trophy before it. */
+export type RivalryResult = RivalrySeries & { heldTrophy: boolean };
+
 interface GameFacts {
   school: School;
   opponent: string;
@@ -17,7 +21,7 @@ interface GameFacts {
   winChance: number;
   /** Where it was played. Leave out for a neutral site. */
   isHome?: boolean;
-  isRivalry?: boolean;
+  rivalry?: RivalryResult;
   stats: GameStats;
   /** What the result meant, in order of importance. */
   meaning: string[];
@@ -42,15 +46,25 @@ function featurePlayers(school: School): StarPlayer[] {
 }
 
 function writeHeadline(facts: GameFacts, players: StarPlayer[]): string {
-  const { school, opponent, points, opponentPoints, winChance, isRivalry } = facts;
+  const { school, opponent, points, opponentPoints, winChance, rivalry } = facts;
   const us = school.name;
   const margin = points - opponentPoints;
   const hero = players[0]?.impact >= 3 ? [`${players[0].name} leads ${us} past ${opponent}`] : [];
 
+  if (rivalry) {
+    const trophy = `the ${rivalry.trophy}`;
+    if (margin > 0) {
+      return rivalry.heldTrophy
+        ? pick([`${us} keeps ${trophy}`, `The ${rivalry.trophy} stays with ${us}`])
+        : pick([`${us} wins back ${trophy}`, `The ${rivalry.trophy} comes home to ${us}`]);
+    }
+    return rivalry.heldTrophy
+      ? pick([`${opponent} takes ${trophy}`, `${us} gives up ${trophy}`])
+      : pick([`${opponent} keeps ${trophy}`, `The ${rivalry.trophy} stays with ${opponent}`]);
+  }
   if (margin > 0) {
     if (winChance <= LONG_SHOT)
       return pick([`${us} stuns ${opponent}`, `Upset: ${us} takes down ${opponent}`]);
-    if (isRivalry) return pick([`${us} owns the rivalry this year`, `Bragging rights go to ${us}`]);
     if (margin >= BLOWOUT_MARGIN)
       return pick([`${us} rolls over ${opponent}`, `${us} makes it look easy`, ...hero]);
     if (margin <= CLOSE_MARGIN) return pick([`${us} survives ${opponent}`, `${us} holds on late`]);
@@ -65,8 +79,6 @@ function writeHeadline(facts: GameFacts, players: StarPlayer[]): string {
   }
   if (winChance >= FAVORITE)
     return pick([`${opponent} shocks ${us}`, `${us} slips against ${opponent}`]);
-  if (isRivalry)
-    return pick([`${opponent} takes the rivalry`, `A long year ahead: ${us} loses to ${opponent}`]);
   if (-margin >= BLOWOUT_MARGIN)
     return pick([`${opponent} runs away from ${us}`, `A rough day against ${opponent}`]);
   if (-margin <= CLOSE_MARGIN) return pick([`${us} falls just short`, `${opponent} escapes ${us}`]);
@@ -142,6 +154,7 @@ export function recapSeasonGame(
   school: School,
   schedule: GameState['schedule'],
   stats: GameStats,
+  rivalry?: RivalryResult,
 ): GameRecap {
   const played = schedule.filter((game) => game.played);
   const game = played[played.length - 1];
@@ -152,13 +165,16 @@ export function recapSeasonGame(
     opponentPoints: game.opponentScore!,
     winChance: game.winProbability ?? 50,
     isHome: game.isHome,
-    isRivalry: game.isRivalry,
+    rivalry,
     stats,
-    meaning: seasonMeaning(
-      school,
-      played.map(({ result }) => result),
-      game.result === 'W',
-    ),
+    meaning: [
+      ...(rivalry ? [`${describeSeries(rivalry)}.`] : []),
+      ...seasonMeaning(
+        school,
+        played.map(({ result }) => result),
+        game.result === 'W',
+      ),
+    ],
   });
 }
 

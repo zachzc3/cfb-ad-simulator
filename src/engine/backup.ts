@@ -90,6 +90,7 @@ function isPlayable(career: GameState): boolean {
     [SAMPLE_CHOICE, career.inbox.flatMap((msg) => msg?.choices ?? [])],
     [SAMPLE_SEASON, career.history],
     [SAMPLE_AWARD, career.history.flatMap((season) => season?.awards ?? [])],
+    [0, career.history.flatMap((season) => season?.rivalScore ?? [])],
     ['', career.log],
     [roster.classes[0], career.school.roster!.classes],
     [
