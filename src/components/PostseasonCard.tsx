@@ -1,4 +1,6 @@
 import { Trophy } from 'lucide-react';
+import { playedPostseasonGames } from '../engine/recap';
+import { GameRecapText } from './GameRecapText';
 import type { Postseason, PostseasonGame } from '../types/game';
 
 function GameBox({ game }: { game: PostseasonGame }) {
@@ -22,6 +24,7 @@ function GameBox({ game }: { game: PostseasonGame }) {
 
 export function PostseasonCard({ postseason }: { postseason: Postseason }) {
   const { titleGame, bowl, bracket, champion } = postseason;
+  const recaps = playedPostseasonGames({ postseason }).filter(({ recap }) => recap);
 
   return (
     <div className="card" style={{ marginBottom: 18 }}>
@@ -54,6 +57,15 @@ export function PostseasonCard({ postseason }: { postseason: Postseason }) {
           </div>
         ))}
       </div>
+
+      {recaps.map(({ label, recap }) => (
+        <details key={label} className="recap-details">
+          <summary>
+            {label}: {recap!.headline}
+          </summary>
+          <GameRecapText recap={recap!} />
+        </details>
+      ))}
     </div>
   );
 }

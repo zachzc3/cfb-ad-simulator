@@ -1,5 +1,6 @@
 import { Flame } from 'lucide-react';
 import { computeTeamRating, formatCurrency } from '../engine/state';
+import { GameRecapText } from './GameRecapText';
 import { PostseasonCard } from './PostseasonCard';
 import type { GameState } from '../types/game';
 
@@ -65,6 +66,12 @@ export function ScheduleView({ state }: ScheduleViewProps) {
                     <div className="phone-only row-detail">
                       {venue} &middot; {type} &middot; OVR {game.opponentRating} &middot; {odds}% to win
                     </div>
+                    {game.recap && (
+                      <details className="recap-details">
+                        <summary>{game.recap.headline}</summary>
+                        <GameRecapText recap={game.recap} />
+                      </details>
+                    )}
                   </td>
                   <td className="wide-only">{type}</td>
                   <td className="wide-only">{venue}</td>

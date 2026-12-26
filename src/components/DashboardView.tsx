@@ -3,7 +3,9 @@ import { computeTeamRating, formatCurrency, isPendingDecision } from '../engine/
 import { projectBudget } from '../engine/economy';
 import { goalStatus } from '../engine/legacy';
 import { nextPostseasonGame } from '../engine/postseason';
+import { latestGame } from '../engine/recap';
 import { postseasonWinChance } from '../engine/ratings';
+import { GameRecapText } from './GameRecapText';
 import type { GameState, OfficeTab } from '../types/game';
 
 interface DashboardViewProps {
@@ -19,7 +21,7 @@ export function DashboardView({ state, onNavigate }: DashboardViewProps) {
     .sort((a, b) => Number(isPendingDecision(b)) - Number(isPendingDecision(a)))
     .slice(0, 3);
   const nextGame = schedule.find((g) => !g.played);
-  const lastGame = [...schedule].reverse().find((g) => g.played);
+  const lastGame = latestGame(state);
   const teamRating = computeTeamRating(school);
   const postseasonGame = nextPostseasonGame(state);
   const postseasonOpponent = postseasonGame?.teams.find((team) => !team.isPlayer);
@@ -158,14 +160,12 @@ export function DashboardView({ state, onNavigate }: DashboardViewProps) {
               {lastGame ? (
                 <>
                   <div className="matchup-main">
-                    <span className={`result-pill ${lastGame.result === 'W' ? 'win' : 'loss'}`}>
-                      {lastGame.result} {lastGame.teamScore}-{lastGame.opponentScore}
+                    <span className={`result-pill ${lastGame.won ? 'win' : 'loss'}`}>
+                      {lastGame.won ? 'W' : 'L'} {lastGame.score}
                     </span>
-                    <span>
-                      {lastGame.isHome ? 'vs' : '@'} {lastGame.opponentName}
-                    </span>
+                    <span>{lastGame.opponent}</span>
                   </div>
-                  <div className="kpi-hint">Week {lastGame.week}</div>
+                  <div className="kpi-hint">{lastGame.label}</div>
                 </>
               ) : (
                 <div className="kpi-hint">No games played yet this season.</div>
@@ -201,6 +201,13 @@ export function DashboardView({ state, onNavigate }: DashboardViewProps) {
               )}
             </div>
           </div>
+
+          {lastGame?.recap && (
+            <section className="recap-box" aria-label="Game recap">
+              <div className="recap-headline">{lastGame.recap.headline}</div>
+              <GameRecapText recap={lastGame.recap} />
+            </section>
+          )}
 
           <div className="card-title" style={{ marginTop: 20 }}>
             <span>Priority Inbox</span>
