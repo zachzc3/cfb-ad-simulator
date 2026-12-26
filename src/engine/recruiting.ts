@@ -18,7 +18,7 @@ const POSITIONS = [
   'Edge rusher', 'Defensive tackle', 'Linebacker', 'Cornerback', 'Safety',
 ];
 
-export const IMPACT_LABELS = ['', 'Solid starter', 'Key starter', 'Star', 'All-American'];
+export const IMPACT_LABELS = ['', 'Solid starter', 'Key starter', 'Star', 'Elite'];
 export const CLASS_YEARS = ['', 'Freshman', 'Sophomore', 'Junior', 'Senior'];
 const MAX_IMPACT = 4;
 const SENIOR = 4;
@@ -233,6 +233,7 @@ export function turnOverRoster(school: School, season: SeasonSummary): RosterNew
     ...joined,
   ].map((star) => ({
     ...star,
+    stats: undefined,
     year: star.year + 1,
     impact: Math.min(MAX_IMPACT, star.impact + Number(Math.random() < 0.3)),
   }));

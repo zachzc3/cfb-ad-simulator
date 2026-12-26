@@ -1,8 +1,7 @@
 import type { GameRecap, GameState, PostseasonGame, School, StarPlayer } from '../types/game';
+import { describeStats, type GameStats } from './stats';
 
-const randomInt = (min: number, max: number) => min + Math.floor(Math.random() * (max - min + 1));
 const pick = <T>(items: T[]): T => items[Math.floor(Math.random() * items.length)];
-const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 const BLOWOUT_MARGIN = 17;
 const CLOSE_MARGIN = 4;
@@ -19,55 +18,13 @@ interface GameFacts {
   /** Where it was played. Leave out for a neutral site. */
   isHome?: boolean;
   isRivalry?: boolean;
+  stats: GameStats;
   /** What the result meant, in order of importance. */
   meaning: string[];
 }
 
-/** Players who score or throw. Only one is featured, so their numbers can't disagree. */
+/** Players who score or throw. A recap features one of them and one other player. */
 const SCORERS = ['Quarterback', 'Running back', 'Receiver', 'Tight end'];
-
-/** A stat line that fits the player's position, how good they are, and the score. */
-function statLine({ position, impact }: StarPlayer, points: number): string {
-  const possible = Math.floor(points / 7);
-  const scores = (most: number) => Math.min(possible, randomInt(0, most) + Number(impact >= 3));
-  const withScores = (yards: string, touchdowns: number) =>
-    touchdowns > 0 ? `${yards}, ${count(touchdowns, 'touchdown')}` : yards;
-
-  switch (position) {
-    case 'Quarterback': {
-      const touchdowns = scores(3);
-      const yards = randomInt(130, 190) + touchdowns * 35 + impact * 12;
-      return withScores(`${yards} passing yards`, touchdowns);
-    }
-    case 'Running back': {
-      const touchdowns = scores(2);
-      return withScores(
-        `${randomInt(45, 80) + touchdowns * 18 + impact * 10} rushing yards`,
-        touchdowns,
-      );
-    }
-    case 'Receiver':
-    case 'Tight end': {
-      const touchdowns = scores(1);
-      const catches = randomInt(3, 6) + Math.floor(impact / 2);
-      return withScores(`${catches} catches, ${catches * randomInt(10, 15)} yards`, touchdowns);
-    }
-    case 'Left tackle': {
-      const sacks = randomInt(0, Math.max(0, 4 - impact));
-      return `led a line that allowed ${sacks === 0 ? 'no sacks' : count(sacks, 'sack')}`;
-    }
-    case 'Edge rusher':
-      return count(randomInt(1, 1 + Math.ceil(impact / 2)), 'sack');
-    case 'Defensive tackle':
-      return `${count(randomInt(1, 2) + Math.floor(impact / 2), 'tackle')} for loss`;
-    case 'Linebacker':
-      return `${randomInt(6, 9) + impact} tackles`;
-    case 'Cornerback':
-      return impact >= 3 && Math.random() < 0.3 ? '2 interceptions' : '1 interception';
-    default:
-      return `${randomInt(5, 8) + impact} tackles${Math.random() < impact * 0.12 ? ', 1 interception' : ''}`;
-  }
-}
 
 /** Up to two key players: one who scores and one who doesn't. Better players turn up more. */
 function featurePlayers(school: School): StarPlayer[] {
@@ -153,7 +110,7 @@ function writeRecap(facts: GameFacts): GameRecap {
     players: players.map((player) => ({
       name: player.name,
       position: player.position,
-      line: statLine(player, points),
+      line: describeStats(player.position, facts.stats[player.id] ?? {}),
     })),
   };
 }
@@ -181,7 +138,11 @@ function seasonMeaning(
 }
 
 /** Writes up the latest regular-season game. */
-export function recapSeasonGame(school: School, schedule: GameState['schedule']): GameRecap {
+export function recapSeasonGame(
+  school: School,
+  schedule: GameState['schedule'],
+  stats: GameStats,
+): GameRecap {
   const played = schedule.filter((game) => game.played);
   const game = played[played.length - 1];
   return writeRecap({
@@ -192,6 +153,7 @@ export function recapSeasonGame(school: School, schedule: GameState['schedule'])
     winChance: game.winProbability ?? 50,
     isHome: game.isHome,
     isRivalry: game.isRivalry,
+    stats,
     meaning: seasonMeaning(
       school,
       played.map(({ result }) => result),
@@ -206,6 +168,7 @@ export function recapPostseasonGame(
   game: PostseasonGame,
   winChance: number,
   meaning: string,
+  stats: GameStats,
 ): GameRecap {
   const us = game.teams[0].isPlayer ? 0 : 1;
   return writeRecap({
@@ -214,6 +177,7 @@ export function recapPostseasonGame(
     points: game.scores![us],
     opponentPoints: game.scores![1 - us],
     winChance,
+    stats,
     meaning: [meaning],
   });
 }

@@ -1558,3 +1558,17 @@ button {
   color: var(--text);
   font-weight: 600;
 }
+
+.player-stats {
+  margin-top: 2px;
+  font-size: 12.5px;
+}
+
+.award-year {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.award-year:last-child {
+  border-bottom: 0;
+}

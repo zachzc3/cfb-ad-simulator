@@ -1,5 +1,5 @@
 import { STARTER_SCHOOLS } from '../data/schools';
-import type { GameState, School, SeasonSummary } from '../types/game';
+import type { Award, GameState, School, SeasonSummary } from '../types/game';
 
 /** Schools that start below this prestige count as underdogs. */
 const UNDERDOG_PRESTIGE = 70;
@@ -8,6 +8,12 @@ const WIN_POINTS = 1;
 const TARGET_POINTS = 5;
 const PLAYOFF_POINTS = 10;
 const FIRING_POINTS = -25;
+const AWARD_POINTS: Record<Award['kind'], number> = {
+  'player-of-year': 20,
+  'all-american': 5,
+  'all-conference': 0,
+  mvp: 0,
+};
 
 export type TrophyKind = 'national' | 'conference' | 'bowl';
 
@@ -71,6 +77,9 @@ function secondAct(seasons: Season[]): Season[] {
   );
   return firing === -1 ? [] : seasons.slice(firing + 1);
 }
+
+const honors = (season: Season, kind: Award['kind']) =>
+  (season.awards ?? []).filter((award) => award.kind === kind).length;
 
 /** How many of the latest seasons in a row pass the test. */
 function currentRun(seasons: Season[], test: (season: Season) => boolean): number {
@@ -197,6 +206,22 @@ const MILESTONES: Milestone[] = [
       isUnderdog(s[0].schoolName)
         ? count(s, (season) => won(season, 'conference') && schoolTier(season.schoolName) === 'power')
         : 0,
+  },
+  {
+    id: 'first-american',
+    label: 'Name in Lights',
+    description: 'Have a player named All-American',
+    points: 10,
+    target: 1,
+    progress: (s) => count(s, (season) => honors(season, 'all-american') > 0),
+  },
+  {
+    id: 'player-of-year',
+    label: 'Best in the Country',
+    description: 'Have the National Player of the Year',
+    points: 25,
+    target: 1,
+    progress: (s) => count(s, (season) => honors(season, 'player-of-year') > 0),
   },
   {
     id: 'ten-seasons',
@@ -374,6 +399,12 @@ export function reviewLegacy(career: Career): Legacy {
     {
       label: 'Trophies',
       points: trophies.reduce((total, { kind }) => total + TROPHY_POINTS[kind], 0),
+    },
+    {
+      label: 'Player awards',
+      points: seasons
+        .flatMap((season) => season.awards ?? [])
+        .reduce((total, { kind }) => total + AWARD_POINTS[kind], 0),
     },
     { label: 'Milestones', points: sum(milestones.filter(({ year }) => year !== undefined)) },
     { label: 'Career goals', points: sum(goalsDone) },

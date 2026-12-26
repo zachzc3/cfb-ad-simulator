@@ -12,7 +12,7 @@ function checkRecap({ headline, story, players }: GameRecap, points: number): vo
   expect(headline.length).toBeLessThan(90);
   expect(players.length).toBeGreaterThan(0);
   for (const { line } of players) {
-    expect(line).not.toMatch(/undefined|NaN|\b1 (sacks|touchdowns|tackles|interceptions)\b/);
+    expect(line).not.toMatch(/undefined|NaN|\b1 (sacks|touchdowns|tackles|interceptions|catches|passes)\b/);
     const touchdowns = Number(/(\d+) touchdown/.exec(line)?.[1] ?? 0);
     expect(touchdowns * 7).toBeLessThanOrEqual(points);
   }
