@@ -194,6 +194,12 @@ export interface InboxMessage {
   ifIgnored?: { effects: DecisionEffect; coachLeaves?: boolean; outcomeText: string };
 }
 
+export interface GameRecap {
+  headline: string;
+  story: string;
+  players: Array<{ name: string; position: string; line: string }>;
+}
+
 export interface ScheduledGame {
   week: number; // 1-12 during regular season
   opponentName: string;
@@ -207,6 +213,7 @@ export interface ScheduledGame {
   opponentScore?: number;
   result?: 'W' | 'L';
   winProbability?: number; // 0-100 snapshot
+  recap?: GameRecap;
 }
 
 export interface SeasonSummary {
@@ -259,6 +266,7 @@ export interface PostseasonGame {
   teams: [PostseasonTeam, PostseasonTeam];
   scores?: [number, number];
   winner?: string;
+  recap?: GameRecap; // only for the player's games
 }
 
 export interface Postseason {

@@ -28,6 +28,7 @@ import { createJobOffer, findSmallerPrograms } from './jobs';
 import { GOAL_REWARD, closeSeasonLegacy } from './legacy';
 import { conferenceTeams, createLeague, playLeagueWeek } from './league';
 import { playPostseasonWeek, startPostseason } from './postseason';
+import { recapSeasonGame } from './recap';
 import { calculateWinProbability, clamp, computeTeamRating, simulateScore } from './ratings';
 import { PROGRAM_COUNT, createRoster, openPortal, turnOverRoster } from './recruiting';
 import type {
@@ -737,6 +738,7 @@ export function advanceWeek(state: GameState): GameState {
         opponentScore,
         result: won ? 'W' : 'L',
       };
+      nextSchedule[gameIdx].recap = recapSeasonGame(nextSchool, nextSchedule);
 
       if (won) {
         nextSchool.record.wins += 1;

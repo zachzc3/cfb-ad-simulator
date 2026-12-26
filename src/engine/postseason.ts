@@ -11,6 +11,7 @@ import type {
   School,
 } from '../types/game';
 import { buildStandings, conferenceTeams, simulateLeague } from './league';
+import { recapPostseasonGame } from './recap';
 import { clamp, computeTeamRating, postseasonWinChance, simulateScore } from './ratings';
 
 const PLAYOFF_SIZE = 8;
@@ -171,6 +172,13 @@ export function playPostseasonWeek(
     for (const team of game.teams) if (team.isPlayer) team.rating = computeTeamRating(school);
   };
 
+  const addRecap = (game: PostseasonGame, meaning: string) => {
+    const player = game.teams.find((team) => team.isPlayer)!;
+    const opponent = game.teams.find((team) => !team.isPlayer)!;
+    const odds = postseasonWinChance(player.rating, opponent.rating);
+    game.recap = recapPostseasonGame(school, game, odds, meaning);
+  };
+
   let announcement: PostseasonStep['announcement'];
   let done: boolean;
 
@@ -184,6 +192,10 @@ export function playPostseasonWeek(
     if (includesPlayer(game)) {
       postseason.payout += TITLE_GAME_PAYOUT;
       logs.push(describeGame(game));
+      addRecap(
+        game,
+        champion.isPlayer ? 'We are conference champions.' : `The conference title goes to ${champion.name}.`
+      );
       if (champion.isPlayer) {
         postseason.result = `${game.label.replace(' Championship', '')} champions`;
         add({ prestige: 1, boardConfidence: 4, boosterSupport: 4, fanMorale: 6, coachHotSeat: -12 });
@@ -250,6 +262,7 @@ export function playPostseasonWeek(
       postseason.bowl = bowl;
       const won = winnerOf(bowl).isPlayer;
       logs.push(describeGame(bowl));
+      addRecap(bowl, `The season ends with a ${bowl.label} ${won ? 'win' : 'loss'}.`);
       postseason.result = [postseason.result, `${won ? 'Won' : 'Lost'} ${bowl.label}`]
         .filter(Boolean)
         .join(' · ');
@@ -267,6 +280,14 @@ export function playPostseasonWeek(
     const survived = Boolean(playerGame && winnerOf(playerGame).isPlayer);
     if (playerGame) {
       logs.push(describeGame(playerGame));
+      addRecap(
+        playerGame,
+        !survived
+          ? 'Our playoff run ends here.'
+          : postseason.champion
+            ? 'We are national champions.'
+            : `Next up: the ${PLAYOFF_ROUNDS[round + 1].label.toLowerCase()}.`
+      );
       const titles = postseason.result.split(' · ').filter((part) => part.endsWith('champions'));
       if (!survived) {
         const { label } = PLAYOFF_ROUNDS[round];

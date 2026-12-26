@@ -1508,3 +1508,53 @@ button {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* Game recaps */
+.recap-box {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+}
+
+.recap-headline {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.recap-story {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.recap-players {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.recap-details {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.recap-details summary {
+  padding: 4px 0;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.recap-details[open] {
+  max-width: 560px;
+  padding-bottom: 6px;
+}
+
+.recap-details[open] summary {
+  color: var(--text);
+  font-weight: 600;
+}
