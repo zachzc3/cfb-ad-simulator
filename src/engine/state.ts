@@ -30,7 +30,8 @@ import { conferenceTeams, createLeague, playLeagueWeek } from './league';
 import { playPostseasonWeek, startPostseason } from './postseason';
 import { recapSeasonGame } from './recap';
 import { AWARD_LABELS, awardEffects, pickAwards, playStats, recordStats } from './stats';
-import { calculateWinProbability, clamp, computeTeamRating, simulateScore } from './ratings';
+import { calculateWinProbability, clamp, computeTeamRating, gameWinChance, simulateScore } from './ratings';
+import { rivalryEffects, rivalrySeries, rivalryWeekMessage } from './rivalry';
 import { PROGRAM_COUNT, createRoster, openPortal, turnOverRoster } from './recruiting';
 import type {
   BoardStatus,
@@ -110,7 +111,8 @@ const NON_CONF_OPPONENTS = [
   { name: 'Ironworks U', mascot: 'Hammers', ratingDelta: -2 },
 ];
 
-export function generateSchedule(school: School): ScheduledGame[] {
+/** A year's schedule. Conference opponents host every other year. */
+export function generateSchedule(school: School, year: number): ScheduledGame[] {
   const teamBase = computeTeamRating(school);
   const nonConf = [...NON_CONF_OPPONENTS]
     .sort(() => Math.random() - 0.5)
@@ -136,7 +138,7 @@ export function generateSchedule(school: School): ScheduledGame[] {
   const rivalShift = (teamBase - computeTeamRating(original)) * RIVAL_RESPONSE;
   const confGames = confPool.map((opp, idx) => {
     const oppRating = clamp(opp.baseRating + rivalShift + (Math.random() * 6 - 3), 42, 96);
-    const isHome = idx % 2 === 1;
+    const isHome = (idx + year) % 2 === 1;
     return {
       week: idx + 5,
       opponentName: opp.name,
@@ -243,7 +245,7 @@ export function createInitialGameState(schoolId?: string, prior?: PriorCareer): 
   const year = prior?.year ?? 2026;
   school.roster = createRoster(school, year);
   const clock: GameState['clock'] = { year, week: 1, phase: 'offseason' };
-  const schedule = generateSchedule(school);
+  const schedule = generateSchedule(school, year);
   const seenBefore = prior?.seenEventIds ?? [];
   // A new school starts fresh, so the first event doesn't react to the old one's results
   const inbox = createInitialInbox({ school, schedule, history: [], clock }, seenBefore);
@@ -396,13 +398,12 @@ export function resolveInboxChoice(
       : state.followUps;
 
   // Refresh win probabilities for unplayed games after rating changes
-  const nextSchedule = state.schedule.map((game) =>
-    game.played
-      ? game
-      : {
-          ...game,
-          winProbability: calculateWinProbability(nextSchool, game.opponentRating, game.isHome),
-        }
+  const plan = choice.rivalryPlan?.kind;
+  const nextSchedule = refreshScheduleProbabilities(
+    nextSchool,
+    plan
+      ? state.schedule.map((game) => (game.isRivalry ? { ...game, rivalryPlan: plan } : game))
+      : state.schedule
   );
 
   const entry = `${state.clock.year} ${formatPhase(state.clock.phase)}, Wk ${state.clock.week}: Decision — "${msg.subject}" → ${choice.label}.`;
@@ -724,7 +725,7 @@ export function advanceWeek(state: GameState): GameState {
     const gameIdx = nextSchedule.findIndex((g) => g.week === state.clock.week && !g.played);
     if (gameIdx !== -1) {
       const game = nextSchedule[gameIdx];
-      const winProb = calculateWinProbability(nextSchool, game.opponentRating, game.isHome);
+      const winProb = gameWinChance(nextSchool, game);
       const won = Math.random() * 100 < winProb;
       const [teamScore, opponentScore] = simulateScore(
         won,
@@ -741,7 +742,11 @@ export function advanceWeek(state: GameState): GameState {
         result: won ? 'W' : 'L',
       };
       const stats = playStats(nextSchool.roster?.stars ?? [], teamScore);
-      nextSchedule[gameIdx].recap = recapSeasonGame(nextSchool, nextSchedule, stats);
+      const heldTrophy = game.isRivalry && rivalrySeries(state).holdsTrophy;
+      const rivalry = game.isRivalry
+        ? { ...rivalrySeries({ ...state, schedule: nextSchedule }), heldTrophy }
+        : undefined;
+      nextSchedule[gameIdx].recap = recapSeasonGame(nextSchool, nextSchedule, stats, rivalry);
       recordStats(nextSchool, stats);
 
       if (won) {
@@ -757,6 +762,16 @@ export function advanceWeek(state: GameState): GameState {
         nextSchool.stakeholders.fanMorale = clamp(nextSchool.stakeholders.fanMorale - (game.isRivalry ? 9 : 4), 0, 100);
         nextSchool.stakeholders.boosterSupport = clamp(nextSchool.stakeholders.boosterSupport - (game.isRivalry ? 6 : 3), 0, 100);
         nextSchool.headCoach.hotSeat = clamp(nextSchool.headCoach.hotSeat + (game.isRivalry ? 11 : 5), 0, 100);
+      }
+
+      if (rivalry) {
+        const effects = rivalryEffects(nextSchedule[gameIdx], heldTrophy);
+        Object.assign(nextSchool, applyDecisionEffects(nextSchool, effects));
+        if (won !== heldTrophy) {
+          newLogs.push(
+            `${state.clock.year} Rivalry: ${won ? 'we won back' : `${rivalry.opponent} took`} the ${rivalry.trophy}.`
+          );
+        }
       }
 
       const venue = game.isHome ? 'vs' : '@';
@@ -822,6 +837,7 @@ export function advanceWeek(state: GameState): GameState {
     );
     nextSchool.prestige = clamp(nextSchool.prestige + Math.sign(diff) * Math.min(3, Math.abs(diff)), 20, 99);
 
+    const rivalryGame = nextSchedule.find((game) => game.isRivalry && game.played);
     const summary: SeasonSummary = {
       year: state.clock.year,
       schoolName: nextSchool.name,
@@ -835,7 +851,8 @@ export function advanceWeek(state: GameState): GameState {
       netCashChange: netCash,
       postseasonResult: nextPostseason?.result,
       awards: pickAwards(nextSchool, wins),
-      beatRival: nextSchedule.some((game) => game.isRivalry && game.result === 'W'),
+      beatRival: rivalryGame?.result === 'W',
+      rivalScore: rivalryGame && [rivalryGame.teamScore!, rivalryGame.opponentScore!],
     };
     nextHistory = [summary, ...nextHistory];
     const earned = closeSeasonLegacy({
@@ -1109,7 +1126,7 @@ export function advanceWeek(state: GameState): GameState {
       ];
       newLogs.push(`${signing.year} Signing Day: No. ${signing.rank} class of ${PROGRAM_COUNT}.`);
     }
-    nextSchedule = generateSchedule(nextSchool);
+    nextSchedule = generateSchedule(nextSchool, nextClock.year);
     nextLeague = createLeague(nextSchedule);
     nextPostseason = undefined;
     newLogs.push(`${nextClock.year} Season Open: New 12-game schedule released.`);
@@ -1139,6 +1156,19 @@ export function advanceWeek(state: GameState): GameState {
       nextInbox = [evt, ...nextInbox];
       if (!template) nextSeen = markSeen(nextSeen, evt);
     }
+  }
+
+  const facesRival = nextSchedule.some(
+    (game) => game.isRivalry && !game.played && game.week === nextClock.week
+  );
+  if (nextClock.phase === 'regular-season' && facesRival) {
+    const message = rivalryWeekMessage({
+      school: nextSchool,
+      schedule: refreshScheduleProbabilities(nextSchool, nextSchedule),
+      history: nextHistory,
+      clock: nextClock,
+    });
+    if (message) nextInbox = [message, ...nextInbox];
   }
 
   if (newLogs.length === 0) {
@@ -1191,7 +1221,7 @@ function refreshScheduleProbabilities(
       ? game
       : {
           ...game,
-          winProbability: calculateWinProbability(school, game.opponentRating, game.isHome),
+          winProbability: gameWinChance(school, game),
         }
   );
 }

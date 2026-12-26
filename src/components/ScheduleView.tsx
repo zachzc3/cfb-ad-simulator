@@ -2,6 +2,7 @@ import { Flame } from 'lucide-react';
 import { computeTeamRating, formatCurrency } from '../engine/state';
 import { GameRecapText } from './GameRecapText';
 import { PostseasonCard } from './PostseasonCard';
+import { RivalryCard } from './RivalryCard';
 import type { GameState } from '../types/game';
 
 interface ScheduleViewProps {
@@ -29,6 +30,7 @@ export function ScheduleView({ state }: ScheduleViewProps) {
       </div>
 
       {postseason && <PostseasonCard postseason={postseason} />}
+      <RivalryCard state={state} />
 
       <div className="card table-card">
         <table className="data-table">

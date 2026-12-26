@@ -1572,3 +1572,28 @@ button {
 .award-year:last-child {
   border-bottom: 0;
 }
+
+.rivalry-card {
+  margin-bottom: 16px;
+}
+
+.rivalry-card .card-title {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rivalry-meetings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.rivalry-meetings li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

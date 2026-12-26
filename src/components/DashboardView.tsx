@@ -5,6 +5,7 @@ import { goalStatus } from '../engine/legacy';
 import { nextPostseasonGame } from '../engine/postseason';
 import { latestGame } from '../engine/recap';
 import { postseasonWinChance } from '../engine/ratings';
+import { rivalrySeries } from '../engine/rivalry';
 import { GameRecapText } from './GameRecapText';
 import type { GameState, OfficeTab } from '../types/game';
 
@@ -28,6 +29,8 @@ export function DashboardView({ state, onNavigate }: DashboardViewProps) {
 
   const leaving = school.roster?.portal?.leaving.length ?? 0;
   const goal = goalStatus(state);
+  const isRivalryWeek = clock.phase === 'regular-season' && nextGame?.isRivalry;
+  const rivalry = isRivalryWeek ? rivalrySeries(state) : undefined;
 
   const meters = [
     { label: 'Board Confidence', value: school.stakeholders.boardConfidence },
@@ -75,6 +78,18 @@ export function DashboardView({ state, onNavigate }: DashboardViewProps) {
           </span>
           <span className="goal-link">
             Make offers <ArrowRight size={14} />
+          </span>
+        </button>
+      )}
+
+      {rivalry && (
+        <button type="button" className="goal-strip" onClick={() => onNavigate('schedule')}>
+          <span>
+            <strong>Rivalry week:</strong> {rivalry.holdsTrophy ? 'defend' : 'win back'} the{' '}
+            {rivalry.trophy} against {rivalry.opponent}
+          </span>
+          <span className="goal-link">
+            See the rivalry <ArrowRight size={14} />
           </span>
         </button>
       )}

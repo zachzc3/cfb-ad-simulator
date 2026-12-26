@@ -41,6 +41,16 @@ function ChoiceEffects({ choice }: { choice: DecisionChoice }) {
     ...(choice.coachLeaves ? ['Coach leaves'] : []),
     ...(choice.takeJob ? ['New school'] : []),
   ];
+  if (choice.rivalryPlan?.kind === 'bet') {
+    return (
+      <>
+        <div className="choice-odds">If we win</div>
+        <EffectTags effects={choice.rivalryPlan.ifWon} />
+        <div className="choice-odds">If we lose</div>
+        <EffectTags effects={choice.rivalryPlan.ifLost} />
+      </>
+    );
+  }
   if (!choice.gamble) return <EffectTags effects={choice.effects} extra={extra} />;
   return (
     <>
