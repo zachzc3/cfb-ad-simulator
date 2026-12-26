@@ -10,6 +10,7 @@ import {
   type RecruitingPlan,
 } from '../engine/recruiting';
 import { CLASS_WEIGHTS, IMPACT_VALUE, computeTeamRating, rosterBonus } from '../engine/ratings';
+import { describeStats } from '../engine/stats';
 import { formatCurrency } from '../engine/state';
 import type { GameState, PortalPlayer, StarPlayer } from '../types/game';
 
@@ -31,6 +32,12 @@ function PlayerRow({ player, children }: { player: StarPlayer; children?: ReactN
         <div className="kpi-hint">
           {player.position} &middot; {CLASS_YEARS[player.year]}
         </div>
+        {player.stats?.games && (
+          <div className="player-stats">
+            {player.stats.games} game{player.stats.games === 1 ? '' : 's'}:{' '}
+            {describeStats(player.position, player.stats)}
+          </div>
+        )}
       </div>
       <div className="player-side">
         <span className={`status-chip ${player.impact >= 3 ? 'chip-ok' : 'chip-info'}`}>
@@ -142,7 +149,7 @@ export function RecruitingView({ state, onFund, onPayPlayer }: RecruitingViewPro
           </ul>
           <p className="kpi-hint" style={{ marginTop: 12 }}>
             Each step up, such as from key starter to star, is worth {IMPACT_VALUE} rating points.
-            Seniors leave after the season.
+            Seniors leave after the season. Big seasons win awards, which lift fans and media.
           </p>
         </div>
 

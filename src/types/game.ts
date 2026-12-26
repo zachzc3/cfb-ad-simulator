@@ -122,6 +122,35 @@ export interface StarPlayer {
   position: string;
   year: number; // 1 freshman to 4 senior
   impact: number; // 1-4
+  /** This season so far. Missing before the first game. */
+  stats?: PlayerStats;
+}
+
+export type PlayerStats = Partial<
+  Record<
+    | 'games'
+    | 'passYards'
+    | 'passTouchdowns'
+    | 'rushYards'
+    | 'rushTouchdowns'
+    | 'catches'
+    | 'receivingYards'
+    | 'receivingTouchdowns'
+    | 'sacksAllowed'
+    | 'sacks'
+    | 'tacklesForLoss'
+    | 'tackles'
+    | 'passesBroken'
+    | 'interceptions',
+    number
+  >
+>;
+
+export interface Award {
+  kind: 'player-of-year' | 'all-american' | 'all-conference' | 'mvp';
+  name: string;
+  position: string;
+  line: string; // season stats in words
 }
 
 export interface PortalPlayer extends StarPlayer {
@@ -230,6 +259,7 @@ export interface SeasonSummary {
   postseasonResult?: string;
   /** The AD took a bigger job after this season. */
   movedUp?: boolean;
+  awards?: Award[]; // missing in seasons from before awards
   beatRival?: boolean; // missing in seasons from before it was recorded
 }
 

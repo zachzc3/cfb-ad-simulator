@@ -29,6 +29,7 @@ import { GOAL_REWARD, closeSeasonLegacy } from './legacy';
 import { conferenceTeams, createLeague, playLeagueWeek } from './league';
 import { playPostseasonWeek, startPostseason } from './postseason';
 import { recapSeasonGame } from './recap';
+import { AWARD_LABELS, awardEffects, pickAwards, playStats, recordStats } from './stats';
 import { calculateWinProbability, clamp, computeTeamRating, simulateScore } from './ratings';
 import { PROGRAM_COUNT, createRoster, openPortal, turnOverRoster } from './recruiting';
 import type {
@@ -692,6 +693,7 @@ export function advanceWeek(state: GameState): GameState {
     (msg) =>
       `${state.clock.year} ${formatPhase(state.clock.phase)}, Wk ${state.clock.week}: Missed the deadline on "${msg.subject}".`
   );
+  if (postseasonStep?.stats) recordStats(nextSchool, postseasonStep.stats);
   if (postseasonStep) {
     newLogs.push(...postseasonStep.logs.map((entry) => `${state.clock.year} Postseason: ${entry}`));
   }
@@ -738,7 +740,9 @@ export function advanceWeek(state: GameState): GameState {
         opponentScore,
         result: won ? 'W' : 'L',
       };
-      nextSchedule[gameIdx].recap = recapSeasonGame(nextSchool, nextSchedule);
+      const stats = playStats(nextSchool.roster?.stars ?? [], teamScore);
+      nextSchedule[gameIdx].recap = recapSeasonGame(nextSchool, nextSchedule, stats);
+      recordStats(nextSchool, stats);
 
       if (won) {
         nextSchool.record.wins += 1;
@@ -830,6 +834,7 @@ export function advanceWeek(state: GameState): GameState {
       coachName: nextSchool.headCoach.name,
       netCashChange: netCash,
       postseasonResult: nextPostseason?.result,
+      awards: pickAwards(nextSchool, wins),
       beatRival: nextSchedule.some((game) => game.isRivalry && game.result === 'W'),
     };
     nextHistory = [summary, ...nextHistory];
@@ -859,6 +864,30 @@ export function advanceWeek(state: GameState): GameState {
       read: false,
     };
     nextInbox = [recap, ...nextInbox];
+
+    const awards = summary.awards ?? [];
+    if (awards.length > 0) {
+      Object.assign(nextSchool, applyDecisionEffects(nextSchool, awardEffects(awards)));
+      nextInbox = [
+        {
+          ...recap,
+          id: `awards-${state.clock.year}`,
+          from: 'Tessa Wynn',
+          role: 'Sports Information Director',
+          subject: `${state.clock.year} Season Awards`,
+          body: awards
+            .map(({ kind, name, position, line }) => `${AWARD_LABELS[kind]}: ${name}, ${position.toLowerCase()} (${line}).`)
+            .join(' '),
+          category: 'media',
+          urgent: false,
+        },
+        ...nextInbox,
+      ];
+      const honors = awards.filter(({ kind }) => kind !== 'mvp' && kind !== 'all-conference');
+      for (const { kind, name } of honors) {
+        newLogs.push(`${state.clock.year} Awards: ${name} named ${AWARD_LABELS[kind]}.`);
+      }
+    }
 
     if (earned.goal || earned.milestones.length > 0) {
       const { goal, milestones } = earned;

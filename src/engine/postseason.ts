@@ -12,6 +12,7 @@ import type {
 } from '../types/game';
 import { buildStandings, conferenceTeams, simulateLeague } from './league';
 import { recapPostseasonGame } from './recap';
+import { playStats, type GameStats } from './stats';
 import { clamp, computeTeamRating, postseasonWinChance, simulateScore } from './ratings';
 
 const PLAYOFF_SIZE = 8;
@@ -38,6 +39,8 @@ interface PostseasonStep {
   effects: DecisionEffect;
   logs: string[];
   announcement?: { subject: string; body: string };
+  /** Key players' numbers, if the player's team had a game. */
+  stats?: GameStats;
   /** True once the player has no games left. */
   done: boolean;
 }
@@ -172,11 +175,13 @@ export function playPostseasonWeek(
     for (const team of game.teams) if (team.isPlayer) team.rating = computeTeamRating(school);
   };
 
+  let stats: GameStats | undefined;
   const addRecap = (game: PostseasonGame, meaning: string) => {
     const player = game.teams.find((team) => team.isPlayer)!;
     const opponent = game.teams.find((team) => !team.isPlayer)!;
     const odds = postseasonWinChance(player.rating, opponent.rating);
-    game.recap = recapPostseasonGame(school, game, odds, meaning);
+    stats = playStats(school.roster?.stars ?? [], game.scores![game.teams.indexOf(player)]);
+    game.recap = recapPostseasonGame(school, game, odds, meaning, stats);
   };
 
   let announcement: PostseasonStep['announcement'];
@@ -308,7 +313,7 @@ export function playPostseasonWeek(
     while (!postseason.champion) playPlayoffRound(postseason);
     logs.push(`${postseason.champion} won the national championship`);
   }
-  return { postseason, effects, logs, announcement, done };
+  return { postseason, effects, logs, announcement, stats, done };
 }
 
 /** The player's next postseason game, if there is one. */

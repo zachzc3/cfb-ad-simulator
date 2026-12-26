@@ -57,6 +57,7 @@ const SAMPLE_SEASON = {
 };
 const SAMPLE_DONOR = { name: '', title: '', mood: 0, wish: { kind: '', text: '' } };
 const SAMPLE_CHOICE = { id: '', label: '', description: '', outcomeText: '', effects: {} };
+const SAMPLE_AWARD = { kind: '', name: '', position: '', line: '' };
 const SAMPLE_MESSAGE = {
   id: '',
   from: '',
@@ -88,6 +89,7 @@ function isPlayable(career: GameState): boolean {
     [SAMPLE_MESSAGE, career.inbox],
     [SAMPLE_CHOICE, career.inbox.flatMap((msg) => msg?.choices ?? [])],
     [SAMPLE_SEASON, career.history],
+    [SAMPLE_AWARD, career.history.flatMap((season) => season?.awards ?? [])],
     ['', career.log],
     [roster.classes[0], career.school.roster!.classes],
     [

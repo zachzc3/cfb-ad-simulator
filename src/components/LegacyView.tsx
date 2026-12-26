@@ -7,6 +7,7 @@ import {
   reviewLegacy,
   type TrophyKind,
 } from '../engine/legacy';
+import { AWARD_LABELS } from '../engine/stats';
 import type { GameState } from '../types/game';
 
 const TROPHY_ICONS = { national: TrophyIcon, conference: Award, bowl: Medal };
@@ -27,6 +28,7 @@ export function LegacyView({ state, onChooseGoal }: LegacyViewProps) {
   const current = goalStatus(state);
   const goals = availableGoals(state);
   const reached = milestones.filter(({ year }) => year !== undefined).length;
+  const awardYears = state.history.filter(({ awards }) => awards && awards.length > 0);
   const choosing = !current || changingGoal;
 
   return (
@@ -178,6 +180,31 @@ export function LegacyView({ state, onChooseGoal }: LegacyViewProps) {
           </ul>
         )}
       </div>
+
+      {awardYears.length > 0 && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div className="card-title">
+            <span>Award Winners</span>
+          </div>
+          <ul className="player-list">
+            {awardYears.map(({ year, schoolName, awards = [] }) => (
+              <li key={year} className="award-year">
+                <div className="trophy-name">
+                  {year} {schoolName}
+                </div>
+                <ul className="recap-players">
+                  {awards.map(({ kind, name, position, line }) => (
+                    <li key={`${kind}-${name}`}>
+                      <strong>{AWARD_LABELS[kind]}:</strong> {name}, {position.toLowerCase()}{' '}
+                      <span className="kpi-hint">({line})</span>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="card">
         <div className="card-title">
