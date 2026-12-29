@@ -8,6 +8,7 @@ import {
   type TrophyKind,
 } from '../engine/legacy';
 import { AWARD_LABELS } from '../engine/stats';
+import { NetCashChart, SeasonWinsChart } from './TrendChart';
 import type { GameState } from '../types/game';
 
 const TROPHY_ICONS = { national: TrophyIcon, conference: Award, bowl: Medal };
@@ -141,6 +142,25 @@ export function LegacyView({ state, onChooseGoal }: LegacyViewProps) {
           )}
         </div>
       </div>
+
+      {state.history.length > 0 && (
+        <div className="two-col even" style={{ marginBottom: 16 }}>
+          <div className="card">
+            <div className="card-title">
+              <span>Wins vs. Board Target</span>
+              <span className="kpi-hint">Last {Math.min(10, state.history.length)} seasons</span>
+            </div>
+            <SeasonWinsChart history={state.history} />
+          </div>
+          <div className="card">
+            <div className="card-title">
+              <span>Annual Net Cash</span>
+              <span className="kpi-hint">Surplus / deficit by year</span>
+            </div>
+            <NetCashChart history={state.history} />
+          </div>
+        </div>
+      )}
 
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="card-title">

@@ -1,4 +1,5 @@
 import { Building2, DollarSign } from 'lucide-react';
+import { useState } from 'react';
 import { FACILITY_PROJECTS, type FacilityProject } from '../data/operations';
 import { formatCurrency } from '../engine/state';
 import type { GameState } from '../types/game';
@@ -9,13 +10,30 @@ interface FacilitiesViewProps {
 }
 
 export function FacilitiesView({ state, onUpgradeFacility }: FacilitiesViewProps) {
+  const [confirmProjectId, setConfirmProjectId] = useState<string | null>(null);
   const { facilities, financials } = state.school;
 
   const grades = [
-    { label: `${facilities.stadiumName} (Cap: ${facilities.stadiumCapacity.toLocaleString()})`, value: facilities.stadiumGrade },
-    { label: 'Training Facility', value: facilities.trainingFacilityGrade },
-    { label: 'Locker Rooms', value: facilities.lockerRoomGrade },
-    { label: 'Academic Center', value: facilities.academicCenterGrade },
+    {
+      label: `${facilities.stadiumName} (Cap: ${facilities.stadiumCapacity.toLocaleString()})`,
+      note: 'Counts toward Team Rating',
+      value: facilities.stadiumGrade,
+    },
+    {
+      label: 'Training Facility',
+      note: 'Counts toward Team Rating',
+      value: facilities.trainingFacilityGrade,
+    },
+    {
+      label: 'Locker Rooms',
+      note: 'Counts toward Team Rating',
+      value: facilities.lockerRoomGrade,
+    },
+    {
+      label: 'Academic Center',
+      note: 'Boosts Board & Compliance',
+      value: facilities.academicCenterGrade,
+    },
   ];
 
   return (
@@ -24,8 +42,8 @@ export function FacilitiesView({ state, onUpgradeFacility }: FacilitiesViewProps
         <div>
           <h1 className="page-title">Facilities &amp; Stadium</h1>
           <p className="page-subtitle">
-            Invest cash reserves into capital projects to boost prestige, revenue, and on-field
-            ratings.
+            Invest cash reserves into capital projects. Stadium, Training, and Locker Rooms lift
+            Team Rating; the Academic Center boosts Board confidence and Compliance.
           </p>
         </div>
         <div className="status-chip chip-info">
@@ -42,7 +60,9 @@ export function FacilitiesView({ state, onUpgradeFacility }: FacilitiesViewProps
           {grades.map((g) => (
             <div key={g.label}>
               <div className="meter-row-head">
-                <span>{g.label}</span>
+                <span>
+                  {g.label} <span className="text-muted">&middot; {g.note}</span>
+                </span>
                 <strong>{g.value} / 100</strong>
               </div>
               <div className="meter-track">
@@ -69,6 +89,9 @@ export function FacilitiesView({ state, onUpgradeFacility }: FacilitiesViewProps
           const current = facilities[project.key];
           const maxed = current >= 100;
           const canAfford = financials.cashOnHand >= project.cost;
+          const isAcademic = project.key === 'academicCenterGrade';
+          const isConfirming = confirmProjectId === project.id;
+
           return (
             <div key={project.id} className="school-card">
               <div className="school-archetype">Capital Project</div>
@@ -79,6 +102,7 @@ export function FacilitiesView({ state, onUpgradeFacility }: FacilitiesViewProps
 
               <div className="choice-tags" style={{ marginBottom: 12 }}>
                 <span className="effect-tag">+{project.boost} Grade</span>
+                <span className="effect-tag">+5 Fans</span>
                 {project.capacityBoost && (
                   <span className="effect-tag">+{project.capacityBoost.toLocaleString()} Seats</span>
                 )}
@@ -88,21 +112,56 @@ export function FacilitiesView({ state, onUpgradeFacility }: FacilitiesViewProps
                 {project.prestigeBoost && (
                   <span className="effect-tag">+{project.prestigeBoost} Prestige</span>
                 )}
+                {isAcademic && (
+                  <>
+                    <span className="effect-tag">+6 Board</span>
+                    <span className="effect-tag">+4 Compliance</span>
+                  </>
+                )}
               </div>
 
-              <button
-                type="button"
-                className="btn-primary"
-                style={{ width: '100%', justifyContent: 'center' }}
-                disabled={maxed || !canAfford}
-                onClick={() => onUpgradeFacility(project)}
-              >
-                {maxed
-                  ? 'Maxed Out'
-                  : canAfford
-                    ? `Build (${formatCurrency(project.cost)})`
-                    : `Need ${formatCurrency(project.cost)}`}
-              </button>
+              {isConfirming ? (
+                <div className="confirm-box" role="alert">
+                  <p>
+                    Spend <strong>{formatCurrency(project.cost)}</strong> on {project.label}? Cash
+                    after build:{' '}
+                    <strong>{formatCurrency(financials.cashOnHand - project.cost)}</strong>.
+                  </p>
+                  <div className="action-btn-row">
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={() => {
+                        setConfirmProjectId(null);
+                        onUpgradeFacility(project);
+                      }}
+                    >
+                      Confirm build
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      onClick={() => setConfirmProjectId(null)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  style={{ width: '100%', justifyContent: 'center' }}
+                  disabled={maxed || !canAfford}
+                  onClick={() => setConfirmProjectId(project.id)}
+                >
+                  {maxed
+                    ? 'Maxed Out'
+                    : canAfford
+                      ? `Build (${formatCurrency(project.cost)})`
+                      : `Need ${formatCurrency(project.cost)}`}
+                </button>
+              )}
             </div>
           );
         })}

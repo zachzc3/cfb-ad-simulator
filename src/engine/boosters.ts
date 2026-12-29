@@ -140,18 +140,20 @@ function winStreak(schedule: ScheduledGame[]): number {
   return streak;
 }
 
-/** One drive a year. It raises more with happy boosters and on a winning streak. */
+/** One drive a year. It raises more with happy boosters, a CEO coach, and a winning streak. */
 export function fundraisingEstimate({
   school,
   schedule,
-}: Pick<GameState, 'school' | 'schedule'>): { amount: number; streak: number } {
+}: Pick<GameState, 'school' | 'schedule'>): { amount: number; streak: number; ceoBonus: boolean } {
   const streak = Math.min(4, winStreak(schedule));
+  const ceoBonus = school.headCoach.archetype === 'CEO';
   const amount =
     donationBaseline(school) *
     DRIVE_RATE *
     (school.stakeholders.boosterSupport / 70) *
-    (1 + streak * 0.15);
-  return { amount: Math.round(amount / 10_000) * 10_000, streak };
+    (1 + streak * 0.15) *
+    (ceoBonus ? 1.15 : 1);
+  return { amount: Math.round(amount / 10_000) * 10_000, streak, ceoBonus };
 }
 
 export function canHoldDrive(state: GameState): boolean {
@@ -216,9 +218,10 @@ export const PRESS_OPTIONS: PressOption[] = [
   },
 ];
 
-/** Percent chance a press conference goes badly. A friendly press corps lowers it. */
+/** Percent chance a press conference goes badly. A friendly press corps or CEO coach lowers it. */
 export function pressRisk(school: School): number {
-  return clamp(60 - school.stakeholders.mediaReputation * 0.5, 10, 55);
+  const ceoReduction = school.headCoach.archetype === 'CEO' ? 8 : 0;
+  return clamp(60 - school.stakeholders.mediaReputation * 0.5 - ceoReduction, 8, 55);
 }
 
 const pressKey = (clock: GameClock) => `${clock.year}-${clock.phase}`;

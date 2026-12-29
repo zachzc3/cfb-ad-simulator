@@ -154,3 +154,134 @@ export function simulateLeague(teams: Array<Pick<LeagueTeam, 'name' | 'mascot' |
   });
   return sortStandings(league);
 }
+
+export interface NationalRankingRow {
+  rank: number;
+  name: string;
+  conference: string;
+  rating: number;
+  wins: number;
+  losses: number;
+  isPlayer: boolean;
+  projected: boolean;
+  inPlayoffCut: boolean;
+}
+
+export interface ConferenceSummary {
+  id: string;
+  name: string;
+  shortName: string;
+  tier: School['conference']['tier'];
+  annualMediaPayout: number;
+  avgRating: number;
+  teamCount: number;
+}
+
+/** Summary of all four conferences for side-by-side comparison. */
+export function getConferenceDirectory(): ConferenceSummary[] {
+  const seen = new Set<string>();
+  const list: ConferenceSummary[] = [];
+  for (const school of STARTER_SCHOOLS) {
+    const { conference } = school;
+    if (seen.has(conference.id)) continue;
+    seen.add(conference.id);
+    const teams = conferenceTeams(conference.id);
+    const avgRating = Math.round(
+      teams.reduce((sum, team) => sum + team.baseRating, 0) / Math.max(1, teams.length)
+    );
+    list.push({
+      id: conference.id,
+      name: conference.name,
+      shortName: conference.shortName,
+      tier: conference.tier,
+      annualMediaPayout: conference.annualMediaPayout,
+      avgRating,
+      teamCount: teams.length,
+    });
+  }
+  return list.sort((a, b) => b.annualMediaPayout - a.annualMediaPayout);
+}
+
+/**
+ * Country-wide rankings for the Playoff Watch / Top 12.
+ * Uses actual postseason contenders once set, or a deterministic projection
+ * across all four conferences during the season so the player can track bubble status.
+ */
+export function buildNationalRankings(
+  school: School,
+  league: LeagueTeam[],
+  schedule: ScheduledGame[],
+  postseasonContenders?: Array<{
+    name: string;
+    conference: string;
+    rating: number;
+    wins: number;
+    losses: number;
+    isPlayer: boolean;
+  }>
+): NationalRankingRow[] {
+  if (postseasonContenders && postseasonContenders.length > 0) {
+    const score = (team: { wins: number; rating: number }) => team.wins * 3 + team.rating * 0.3;
+    return [...postseasonContenders]
+      .sort((a, b) => score(b) - score(a))
+      .map((team, idx) => ({
+        rank: idx + 1,
+        ...team,
+        projected: false,
+        inPlayoffCut: idx < 8,
+      }));
+  }
+
+  const playerRating = computeTeamRating(school);
+  const gamesPlayed = schedule.filter((g) => g.played).length;
+  const ownConference = buildStandings(school, playerRating, league, schedule).map((row) => ({
+    name: row.name,
+    conference: school.conference.shortName,
+    rating: row.rating,
+    wins: row.wins,
+    losses: row.losses,
+    isPlayer: row.isPlayer,
+    projected: false,
+  }));
+
+  const others: Array<{
+    name: string;
+    conference: string;
+    rating: number;
+    wins: number;
+    losses: number;
+    isPlayer: boolean;
+    projected: boolean;
+  }> = [];
+
+  for (const confId of Object.keys(CONF_OPPONENTS)) {
+    if (confId === school.conference.id) continue;
+    const conf = STARTER_SCHOOLS.find((s) => s.conference.id === confId)?.conference;
+    if (!conf) continue;
+    const teams = conferenceTeams(confId);
+    const confAvg = teams.reduce((sum, t) => sum + t.baseRating, 0) / Math.max(1, teams.length);
+    for (const team of teams) {
+      const expectedWinPct = winChance(team.baseRating, confAvg - 1) / 100;
+      const wins = Math.round(gamesPlayed * expectedWinPct);
+      const losses = Math.max(0, gamesPlayed - wins);
+      others.push({
+        name: team.name,
+        conference: conf.shortName,
+        rating: team.baseRating,
+        wins,
+        losses,
+        isPlayer: false,
+        projected: gamesPlayed > 0,
+      });
+    }
+  }
+
+  const score = (team: { wins: number; rating: number }) => team.wins * 3 + team.rating * 0.3;
+  return [...ownConference, ...others]
+    .sort((a, b) => score(b) - score(a) || b.rating - a.rating)
+    .map((team, idx) => ({
+      rank: idx + 1,
+      ...team,
+      inPlayoffCut: idx < 8,
+    }));
+}

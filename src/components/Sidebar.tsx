@@ -84,7 +84,7 @@ export function Sidebar({ activeTab, unreadCount, open, onSelect }: SidebarProps
       {renderGroup('football', 'Program Ops')}
       {renderGroup('external', 'Governance')}
 
-      <div className="sidebar-footer">v0.1.0 &middot; Foundation Build</div>
+      <div className="sidebar-footer">v1.0 &middot; Executive Edition</div>
     </aside>
   );
 }

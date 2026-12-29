@@ -1,4 +1,4 @@
-import { ChevronRight, FolderOpen, Menu } from 'lucide-react';
+import { ChevronRight, FastForward, FolderOpen, Menu } from 'lucide-react';
 import { formatPhase } from '../engine/state';
 import type { GameClock, School } from '../types/game';
 
@@ -8,6 +8,7 @@ interface TopBarProps {
   /** Name of the postseason game that advancing will play. */
   postseasonGame?: string;
   onAdvanceWeek: () => void;
+  onFastForward: () => void;
   onOpenCareers: () => void;
   expiringCount: number;
   unreadCount: number;
@@ -20,6 +21,7 @@ export function TopBar({
   clock,
   postseasonGame,
   onAdvanceWeek,
+  onFastForward,
   onOpenCareers,
   expiringCount,
   unreadCount,
@@ -40,6 +42,15 @@ export function TopBar({
         ? 'Play Game'
         : 'Advance Week';
 
+  const showFastForward = clock.phase !== 'postseason';
+  const fastForwardLabel = clock.phase === 'regular-season' ? 'Sim 4 Wks' : 'Next Phase';
+  const fastForwardTitle =
+    expiringCount > 0
+      ? 'Answer expiring inbox decisions first'
+      : clock.phase === 'regular-season'
+        ? 'Sim up to 4 weeks, pausing for new/expiring decisions or rivalry week'
+        : 'Advance to the next phase, pausing for any new or expiring decision';
+
   return (
     <header className="topbar">
       <button
@@ -55,7 +66,10 @@ export function TopBar({
       </button>
 
       <div className="school-pill">
-        <div className="school-crest" style={{ background: school.primaryColor }}>
+        <div
+          className="school-crest"
+          style={{ background: school.primaryColor, borderColor: school.secondaryColor }}
+        >
           {initials}
         </div>
         <div>
@@ -77,10 +91,30 @@ export function TopBar({
           <span>Week {clock.week}</span>
         </div>
 
-        <button type="button" className="btn-ghost" onClick={onOpenCareers} title="Switch or start a career" aria-label="Careers">
+        <button
+          type="button"
+          className="btn-ghost"
+          onClick={onOpenCareers}
+          title="Switch or start a career"
+          aria-label="Careers"
+        >
           <FolderOpen size={14} />
           <span className="btn-text">Careers</span>
         </button>
+
+        {showFastForward && (
+          <button
+            type="button"
+            className="btn-ghost fast-forward-btn"
+            disabled={expiringCount > 0}
+            onClick={onFastForward}
+            title={fastForwardTitle}
+            aria-label={fastForwardLabel}
+          >
+            <FastForward size={14} />
+            <span className="btn-text">{fastForwardLabel}</span>
+          </button>
+        )}
 
         <button type="button" className="btn-primary" onClick={onAdvanceWeek} title={postseasonGame}>
           {advanceLabel}

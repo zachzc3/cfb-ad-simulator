@@ -749,10 +749,15 @@ export function advanceWeek(state: GameState): GameState {
       nextSchedule[gameIdx].recap = recapSeasonGame(nextSchool, nextSchedule, stats, rivalry);
       recordStats(nextSchool, stats);
 
+      const isMotivator = nextSchool.headCoach.archetype === 'Motivator';
       if (won) {
         nextSchool.record.wins += 1;
         if (game.isConference) nextSchool.record.confWins += 1;
-        nextSchool.stakeholders.fanMorale = clamp(nextSchool.stakeholders.fanMorale + (game.isRivalry ? 8 : 4), 0, 100);
+        nextSchool.stakeholders.fanMorale = clamp(
+          nextSchool.stakeholders.fanMorale + (game.isRivalry ? 8 : 4) + (isMotivator ? 1 : 0),
+          0,
+          100
+        );
         nextSchool.stakeholders.boosterSupport = clamp(nextSchool.stakeholders.boosterSupport + (game.isRivalry ? 5 : 2), 0, 100);
         nextSchool.stakeholders.mediaReputation = clamp(nextSchool.stakeholders.mediaReputation + 2, 0, 100);
         nextSchool.headCoach.hotSeat = clamp(nextSchool.headCoach.hotSeat - (game.isRivalry ? 10 : 4), 0, 100);
@@ -761,7 +766,8 @@ export function advanceWeek(state: GameState): GameState {
         if (game.isConference) nextSchool.record.confLosses += 1;
         nextSchool.stakeholders.fanMorale = clamp(nextSchool.stakeholders.fanMorale - (game.isRivalry ? 9 : 4), 0, 100);
         nextSchool.stakeholders.boosterSupport = clamp(nextSchool.stakeholders.boosterSupport - (game.isRivalry ? 6 : 3), 0, 100);
-        nextSchool.headCoach.hotSeat = clamp(nextSchool.headCoach.hotSeat + (game.isRivalry ? 11 : 5), 0, 100);
+        const seatGain = Math.round((game.isRivalry ? 11 : 5) * (isMotivator ? 0.8 : 1));
+        nextSchool.headCoach.hotSeat = clamp(nextSchool.headCoach.hotSeat + seatGain, 0, 100);
       }
 
       if (rivalry) {
@@ -1198,6 +1204,42 @@ export function advanceWeek(state: GameState): GameState {
     legacy: nextLegacy,
     log: [...newLogs, ...state.log].slice(0, 60),
   };
+}
+
+/**
+ * Fast-forwards the calendar cleanly:
+ * - Outside regular season / postseason: advances to the next phase, stopping early
+ *   for any newly arrived or expiring decision, or firing.
+ * - During regular season: simulates up to 4 weeks, stopping early for any new or
+ *   expiring decision, rivalry week, or the transition to postseason.
+ */
+export function advanceToNextEvent(state: GameState): { state: GameState; steps: number } {
+  if (state.fired) return { state, steps: 0 };
+  const startPhase = state.clock.phase;
+  const maxSteps = startPhase === 'regular-season' ? 4 : startPhase === 'postseason' ? 1 : 4;
+  let current = state;
+  let steps = 0;
+
+  for (let i = 0; i < maxSteps; i++) {
+    const prevIds = new Set(current.inbox.map((m) => m.id));
+    const next = advanceWeek(current);
+    steps += 1;
+    current = next;
+
+    if (next.fired) break;
+    if (next.clock.phase !== startPhase) break;
+    const hasNewDecision = next.inbox.some((m) => !prevIds.has(m.id) && isPendingDecision(m));
+    const hasExpiring = next.inbox.some((m) => isPendingDecision(m) && m.weeksLeft === 1);
+    if (hasNewDecision || hasExpiring) break;
+    if (
+      next.clock.phase === 'regular-season' &&
+      next.schedule.some((g) => g.isRivalry && !g.played && g.week === next.clock.week)
+    ) {
+      break;
+    }
+  }
+
+  return { state: current, steps };
 }
 
 export function formatCurrency(amount: number): string {

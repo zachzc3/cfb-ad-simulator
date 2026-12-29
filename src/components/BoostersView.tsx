@@ -83,7 +83,7 @@ export function BoostersView({ state, onHoldDrive, onHoldPress }: BoostersViewPr
           </div>
           <p className="inbox-body">
             {pressReady
-              ? `One per phase of the season. Right now there is a ${pressRisk(school)}% chance it backfires. A better media reputation lowers that.`
+              ? `One per phase of the season. Right now there is a ${pressRisk(school)}% chance it backfires. A better media reputation${school.headCoach.archetype === 'CEO' ? ' and your CEO head coach (-8%)' : ''} lower that.`
               : 'You have already met the press this phase.'}
           </p>
           {outreach.pressResult && (
@@ -120,7 +120,8 @@ export function BoostersView({ state, onHoldDrive, onHoldPress }: BoostersViewPr
               <>
                 One a year. A drive today raises <strong>{formatCurrency(drive.amount)}</strong> and
                 costs 4 booster support. Winning streaks raise more
-                {drive.streak > 0 ? `; yours adds ${drive.streak * 15}%.` : '.'}
+                {drive.streak > 0 ? `; yours adds ${drive.streak * 15}%` : ''}
+                {drive.ceoBonus ? '; your CEO coach adds +15%' : ''}.
               </>
             ) : (
               'You already held this year’s drive.'

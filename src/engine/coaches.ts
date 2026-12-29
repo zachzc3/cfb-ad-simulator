@@ -11,6 +11,29 @@ const LAST_NAMES = [
   'Delgado', 'Whitaker', 'Fontenot', 'Kealoha', 'Rudd', 'Castellano', 'Boone', 'Tran', 'McCray', 'Ellison',
 ];
 
+export const COACH_PERKS: Record<HeadCoach['archetype'], { badge: string; detail: string }> = {
+  Recruiter: {
+    badge: '+1.5 Recruiting',
+    detail: 'Adds +1.5 quality points to every signing class.',
+  },
+  Tactician: {
+    badge: '+2 Game-Day Edge',
+    detail: 'Adds +2 rating points of game-planning edge on Saturdays.',
+  },
+  Motivator: {
+    badge: 'Locker-Room Lift',
+    detail: '+1 extra fan morale on wins and 20% less hot-seat heat after losses.',
+  },
+  CEO: {
+    badge: 'Donor & Media Boost',
+    detail: '+15% fundraising proceeds and -8% press conference backfire risk.',
+  },
+  'Rising Star': {
+    badge: 'Fast Learner',
+    detail: 'Develops faster while young (age 43 and under).',
+  },
+};
+
 const BIOS: Record<HeadCoach['archetype'], string[]> = {
   'Rising Star': [
     'Young play-caller with a bright future and no head-coaching experience.',
@@ -129,7 +152,13 @@ export function extensionTerms(coach: HeadCoach): { years: number; raise: number
 export function developCoach(coach: HeadCoach, wins: number, target: number): void {
   const outlook = coachOutlook(coach.age);
   let change =
-    outlook === 'Improving' ? randomInt(0, 2) : outlook === 'Fading' ? randomInt(-2, 0) : randomInt(-1, 1);
+    outlook === 'Improving'
+      ? coach.archetype === 'Rising Star'
+        ? randomInt(1, 2)
+        : randomInt(0, 2)
+      : outlook === 'Fading'
+        ? randomInt(-2, 0)
+        : randomInt(-1, 1);
   if (wins > target) change += 1;
   else if (wins <= target - 3) change -= 1;
   coach.overall = clamp(coach.overall + change, 45, 97);

@@ -1,52 +1,43 @@
-import { DollarSign, TrendingUp, Trophy, ShieldCheck } from 'lucide-react';
-import {
-  canAdjustBudget,
-  formatCurrency,
-} from '../engine/state';
+import { ArrowRight, DollarSign, ShieldCheck, TrendingUp, Trophy } from 'lucide-react';
 import {
   CAMPUS_SHARE,
   COST_GROWTH,
-  NIL_SPEND_RATE,
   isBudgetLocked,
   projectBudget,
   projectNil,
 } from '../engine/economy';
+import { formatCurrency } from '../engine/state';
 import { ComplianceStaffing } from './ComplianceStaffing';
-import type { GameState } from '../types/game';
+import { NetCashChart } from './TrendChart';
+import type { GameState, OfficeTab } from '../types/game';
 
 interface FinancesViewProps {
-  mode: 'finances' | 'nil';
   state: GameState;
-  onAllocateNil: (amount: number) => void;
   onAdjustBudget: (deltaExpenses: number, target: 'nil' | 'compliance') => void;
+  onNavigate: (tab: OfficeTab) => void;
 }
 
-export function FinancesView({
-  mode,
-  state,
-  onAllocateNil,
-  onAdjustBudget,
-}: FinancesViewProps) {
+export function FinancesView({ state, onAdjustBudget, onNavigate }: FinancesViewProps) {
   const { financials, conference, stakeholders } = state.school;
   const budget = projectBudget(state);
   const nil = projectNil(state.school);
   const netProjection = budget.net;
   const signed = (amount: number) => `${amount >= 0 ? '+' : ''}${formatCurrency(amount)}`;
-
-  const isNilFocus = mode === 'nil';
   const budgetLocked = isBudgetLocked(state);
 
   return (
     <div>
-      <div className="page-header">
-        <h1 className="page-title">
-          {isNilFocus ? 'NIL & Revenue Sharing' : 'Budget & Finance'}
-        </h1>
-        <p className="page-subtitle">
-          {isNilFocus
-            ? 'Deploy athletic reserves into your NIL collective and manage annual revenue sharing.'
-            : 'Balance projected revenues, operating expenses, compliance staffing, and cash reserves.'}
-        </p>
+      <div className="page-header page-header-row">
+        <div>
+          <h1 className="page-title">Budget &amp; Finance</h1>
+          <p className="page-subtitle">
+            Balance projected revenues, operating expenses, compliance staffing, and cash reserves.
+          </p>
+        </div>
+        <button type="button" className="btn-ghost" onClick={() => onNavigate('nil')}>
+          Manage NIL &amp; Rev Share
+          <ArrowRight size={14} />
+        </button>
       </div>
 
       <div className="kpi-grid">
@@ -72,18 +63,8 @@ export function FinancesView({
             {formatCurrency(netProjection)}
           </div>
           <div className="kpi-hint">
-            Rev {formatCurrency(budget.revenue)} vs Exp{' '}
-            {formatCurrency(budget.expenses)}
+            Rev {formatCurrency(budget.revenue)} vs Exp {formatCurrency(budget.expenses)}
           </div>
-        </div>
-
-        <div className="card">
-          <div className="kpi-label">
-            <span>NIL Collective Pool</span>
-            <Trophy size={15} />
-          </div>
-          <div className="kpi-value">{formatCurrency(financials.nilCollectivePool)}</div>
-          <div className="kpi-hint">{formatCurrency(nil.nextPool)} after this season&rsquo;s payout</div>
         </div>
 
         <div className="card">
@@ -94,11 +75,20 @@ export function FinancesView({
           <div className="kpi-value">{formatCurrency(conference.annualMediaPayout)}</div>
           <div className="kpi-hint">Annual conference distribution</div>
         </div>
+
+        <div className="card">
+          <div className="kpi-label">
+            <span>NIL Collective Pool</span>
+            <Trophy size={15} />
+          </div>
+          <div className="kpi-value">{formatCurrency(financials.nilCollectivePool)}</div>
+          <div className="kpi-hint">{formatCurrency(nil.nextPool)} projected next season</div>
+        </div>
       </div>
 
       <div className="two-col" style={{ marginBottom: 16 }}>
         <div className="card">
-          <div className="card-title">Projected Budget</div>
+          <div className="card-title">Projected Annual P&amp;L</div>
           <dl className="ledger">
             <div>
               <dt>Tickets ({budget.attendance}% attendance)</dt>
@@ -152,94 +142,38 @@ export function FinancesView({
         </div>
 
         <div className="card">
-          <div className="card-title">NIL Pool at Season&rsquo;s End</div>
-          <dl className="ledger">
-            <div>
-              <dt>Pool today</dt>
-              <dd>{formatCurrency(financials.nilCollectivePool)}</dd>
-            </div>
-            <div>
-              <dt>Paid to players ({Math.round(NIL_SPEND_RATE * 100)}%)</dt>
-              <dd>{formatCurrency(-nil.spent)}</dd>
-            </div>
-            <div>
-              <dt>Booster gifts</dt>
-              <dd>{signed(nil.boosterGifts)}</dd>
-            </div>
-            {nil.revenueShare !== 0 && (
-              <div>
-                <dt>Revenue share changes</dt>
-                <dd>{signed(nil.revenueShare)}</dd>
-              </div>
-            )}
-            <div className="ledger-total">
-              <dt>Next season&rsquo;s pool</dt>
-              <dd>{formatCurrency(nil.nextPool)}</dd>
-            </div>
-          </dl>
-        </div>
-      </div>
-
-      <div className="two-col">
-        <div className="card">
-          <div className="card-title">Direct Cash → NIL Collective</div>
-          <p className="inbox-body" style={{ marginBottom: 14 }}>
-            Moving reserve cash into your NIL pool immediately strengthens roster competitiveness,
-            fan morale, and booster confidence — but reduces cash available for coach buyouts and
-            facility upgrades.
-          </p>
-          <div className="action-btn-row">
-            {[1_000_000, 2_500_000, 5_000_000].map((amt) => (
-              <button
-                key={amt}
-                type="button"
-                className="btn-primary"
-                disabled={financials.cashOnHand < amt}
-                onClick={() => onAllocateNil(amt)}
-              >
-                Transfer {formatCurrency(amt)}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="card">
-          <div className="card-title">Annual Operating Allocations</div>
-          <p className="inbox-body" style={{ marginBottom: 14 }}>
+          <div className="card-title">Operating Controls &amp; Financial Trend</div>
+          <p className="inbox-body" style={{ marginBottom: 12 }}>
             {budgetLocked
-              ? 'Locked until the postseason ends, when this year’s budget is billed.'
-              : 'Billed after the postseason. Locks at kickoff.'}
+              ? 'Annual allocations are locked until the postseason ends.'
+              : 'Annual allocations are billed after the postseason and lock at kickoff.'}
           </p>
-
-          <div className="budget-row">
-            <div>
-              <div style={{ fontWeight: 600, fontSize: 13.5 }}>Revenue Share Cap</div>
-              <div className="kpi-hint">
-                Current: <strong>{formatCurrency(financials.revenueShareCap)}/yr</strong> &middot; each $1.0M
-                moves the NIL pool by $500K now and every year
-              </div>
-            </div>
-            <div className="action-btn-row">
-              <button
-                type="button"
-                className="btn-ghost"
-                disabled={!canAdjustBudget(state, -1_000_000, 'nil')}
-                onClick={() => onAdjustBudget(-1_000_000, 'nil')}
-              >
-                - $1.0M
-              </button>
-              <button
-                type="button"
-                className="btn-primary"
-                disabled={!canAdjustBudget(state, 1_000_000, 'nil')}
-                onClick={() => onAdjustBudget(1_000_000, 'nil')}
-              >
-                + $1.0M
-              </button>
-            </div>
-          </div>
 
           <ComplianceStaffing state={state} onAdjustBudget={onAdjustBudget} />
+
+          <div className="budget-row" style={{ marginTop: 12 }}>
+            <div>
+              <div style={{ fontWeight: 600, fontSize: 13.5 }}>NIL &amp; Revenue Share</div>
+              <div className="kpi-hint">
+                Cap: <strong>{formatCurrency(financials.revenueShareCap)}/yr</strong> &middot; Pool:{' '}
+                <strong>{formatCurrency(financials.nilCollectivePool)}</strong>
+              </div>
+            </div>
+            <button type="button" className="btn-ghost" onClick={() => onNavigate('nil')}>
+              Open NIL <ArrowRight size={14} />
+            </button>
+          </div>
+
+          <div className="card-title" style={{ marginTop: 20, marginBottom: 8 }}>
+            Annual Net Cash History
+          </div>
+          {state.history.length > 0 ? (
+            <NetCashChart history={state.history} />
+          ) : (
+            <p className="kpi-hint">
+              Season-by-season surplus and deficit bars appear here once Year 1 closes.
+            </p>
+          )}
         </div>
       </div>
     </div>

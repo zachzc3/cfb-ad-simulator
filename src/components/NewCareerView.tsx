@@ -1,4 +1,5 @@
-import { X } from 'lucide-react';
+import { Shuffle, X } from 'lucide-react';
+import { useState } from 'react';
 import { AllProjectsLink } from './AllProjectsLink';
 import { STARTER_SCHOOLS } from '../data/schools';
 import { LoadBackup } from './LoadBackup';
@@ -8,6 +9,8 @@ const CONFERENCES = STARTER_SCHOOLS.map((school) => school.conference).filter(
   ({ id }, index, all) => all.findIndex((other) => other.id === id) === index,
 );
 
+type TierFilter = 'all' | 'power' | 'mid-major';
+
 interface NewCareerViewProps {
   onSelectSchool: (schoolId: string) => void;
   onLoadBackup: (text: string) => string | undefined;
@@ -15,6 +18,21 @@ interface NewCareerViewProps {
 }
 
 export function NewCareerView({ onSelectSchool, onLoadBackup, onClose }: NewCareerViewProps) {
+  const [tier, setTier] = useState<TierFilter>('all');
+
+  const visibleConferences =
+    tier === 'all' ? CONFERENCES : CONFERENCES.filter((c) => c.tier === tier);
+
+  const visibleSchools =
+    tier === 'all'
+      ? STARTER_SCHOOLS
+      : STARTER_SCHOOLS.filter((s) => s.conference.tier === tier);
+
+  const handleRandom = () => {
+    const picked = visibleSchools[Math.floor(Math.random() * visibleSchools.length)];
+    if (picked) onSelectSchool(picked.id);
+  };
+
   return (
     <div className="career-overlay">
       <div className="career-modal">
@@ -27,23 +45,55 @@ export function NewCareerView({ onSelectSchool, onLoadBackup, onClose }: NewCare
               bigger programs may call.
             </p>
           </div>
-          <LoadBackup onLoad={onLoadBackup} />
-          {onClose && (
-            <button type="button" className="btn-ghost" onClick={onClose} aria-label="Cancel">
-              <X size={16} />
-              Cancel
+          <div className="action-btn-row">
+            <button type="button" className="btn-ghost" onClick={handleRandom}>
+              <Shuffle size={14} />
+              Random Program
             </button>
-          )}
+            <LoadBackup onLoad={onLoadBackup} />
+            {onClose && (
+              <button type="button" className="btn-ghost" onClick={onClose} aria-label="Cancel">
+                <X size={16} />
+                Cancel
+              </button>
+            )}
+          </div>
         </div>
 
-        {CONFERENCES.map((conference) => (
+        <div className="career-filter-row">
+          <div className="segmented" role="group" aria-label="Filter by conference tier">
+            <button
+              type="button"
+              className={tier === 'all' ? 'active' : ''}
+              onClick={() => setTier('all')}
+            >
+              All ({STARTER_SCHOOLS.length})
+            </button>
+            <button
+              type="button"
+              className={tier === 'power' ? 'active' : ''}
+              onClick={() => setTier('power')}
+            >
+              Power Leagues ({STARTER_SCHOOLS.filter((s) => s.conference.tier === 'power').length})
+            </button>
+            <button
+              type="button"
+              className={tier === 'mid-major' ? 'active' : ''}
+              onClick={() => setTier('mid-major')}
+            >
+              Mid-Majors ({STARTER_SCHOOLS.filter((s) => s.conference.tier === 'mid-major').length})
+            </button>
+          </div>
+        </div>
+
+        {visibleConferences.map((conference) => (
           <section key={conference.id}>
             <h2 className="conference-heading">
               {conference.name}
               <span>
                 {conference.tier === 'power'
-                  ? 'Big budgets, tough schedule'
-                  : 'Smaller budgets, room to climb'}
+                  ? `Power League · ${formatCurrency(conference.annualMediaPayout)}/yr media · Tough schedule`
+                  : `Mid-Major · ${formatCurrency(conference.annualMediaPayout)}/yr media · Room to climb`}
               </span>
             </h2>
             <div className="school-grid">
@@ -57,7 +107,13 @@ export function NewCareerView({ onSelectSchool, onLoadBackup, onClose }: NewCare
                 return (
                   <div key={school.id} className="school-card">
                     <div className="school-card-top">
-                      <div className="school-crest lg" style={{ background: school.primaryColor }}>
+                      <div
+                        className="school-crest lg"
+                        style={{
+                          background: school.primaryColor,
+                          borderColor: school.secondaryColor,
+                        }}
+                      >
                         {initials}
                       </div>
                       <div>

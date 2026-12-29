@@ -1,6 +1,7 @@
-import { UserCheck, Flame, DollarSign } from 'lucide-react';
+import { DollarSign, Flame, Sparkles, UserCheck } from 'lucide-react';
+import { useState } from 'react';
 import type { CoachCandidate } from '../data/operations';
-import { coachOutlook, extensionTerms } from '../engine/coaches';
+import { COACH_PERKS, coachOutlook, extensionTerms } from '../engine/coaches';
 import { canAffordBuyout, canExtendCoach, formatCurrency } from '../engine/state';
 import type { GameState } from '../types/game';
 
@@ -11,15 +12,15 @@ interface CoachingViewProps {
 }
 
 export function CoachingView({ state, onExtendCoach, onHireCoach }: CoachingViewProps) {
+  const [confirmHireId, setConfirmHireId] = useState<string | null>(null);
   const { school } = state;
   const coach = school.headCoach;
   const buyoutCovered = canAffordBuyout(school);
   const terms = extensionTerms(coach);
   const finalYear = !coach.isInterim && coach.contractYearsRemaining <= 1;
-
   const canExtend = canExtendCoach(state);
-
   const candidates = state.candidates;
+  const currentPerk = COACH_PERKS[coach.archetype];
 
   return (
     <div>
@@ -55,6 +56,12 @@ export function CoachingView({ state, onExtendCoach, onHireCoach }: CoachingView
               Age {coach.age} &middot; {coach.archetype} &middot; OVR{' '}
               <strong style={{ color: 'var(--text)' }}>{coach.overall}</strong> &middot;{' '}
               {coachOutlook(coach.age)}
+            </div>
+            <div className="coach-perk">
+              <Sparkles size={13} />
+              <span>
+                <strong>{currentPerk.badge}:</strong> {currentPerk.detail}
+              </span>
             </div>
           </div>
 
@@ -126,46 +133,89 @@ export function CoachingView({ state, onExtendCoach, onHireCoach }: CoachingView
       </div>
 
       <p className="page-subtitle" style={{ marginBottom: 12 }}>
-        New candidates arrive after each season. Better programs draw better coaches.
+        New candidates arrive after each season. Better programs draw better coaches, and every
+        archetype brings a distinct perk.
       </p>
       <div className="school-grid">
-        {candidates.map((cand) => (
-          <div key={cand.id} className="school-card">
-            <div className="school-archetype">{cand.archetype}</div>
-            <div className="school-card-name" style={{ marginTop: 2 }}>
-              {cand.name}
-            </div>
-            <div className="school-meta" style={{ marginBottom: 10 }}>
-              Age {cand.age} &middot; {coachOutlook(cand.age)} &middot; {cand.yearsRequested}-yr deal
-            </div>
-            <p className="school-tagline">{cand.bio}</p>
-
-            <div className="school-stats" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
-              <div>
-                <span>Overall</span>
-                <strong>{cand.overall}</strong>
+        {candidates.map((cand) => {
+          const perk = COACH_PERKS[cand.archetype];
+          const isConfirming = confirmHireId === cand.id;
+          const salaryDelta = cand.annualSalary - coach.annualSalary;
+          return (
+            <div key={cand.id} className="school-card">
+              <div className="school-archetype">{cand.archetype}</div>
+              <div className="school-card-name" style={{ marginTop: 2 }}>
+                {cand.name}
               </div>
-              <div>
-                <span>Salary Ask</span>
-                <strong>{formatCurrency(cand.annualSalary)}/yr</strong>
+              <div className="school-meta" style={{ marginBottom: 8 }}>
+                Age {cand.age} &middot; {coachOutlook(cand.age)} &middot; {cand.yearsRequested}-yr deal
               </div>
-            </div>
+              <div className="coach-perk compact">
+                <Sparkles size={12} />
+                <span>
+                  <strong>{perk.badge}</strong> &mdash; {perk.detail}
+                </span>
+              </div>
+              <p className="school-tagline">{cand.bio}</p>
 
-            <button
-              type="button"
-              className="btn-primary"
-              style={{ width: '100%', justifyContent: 'center', marginTop: 12 }}
-              disabled={!buyoutCovered}
-              onClick={() => onHireCoach(cand)}
-            >
-              {buyoutCovered
-                ? coach.buyout > 0
-                  ? `Hire (${formatCurrency(coach.buyout)} buyout)`
-                  : 'Hire'
-                : `Need ${formatCurrency(coach.buyout)} cash`}
-            </button>
-          </div>
-        ))}
+              <div className="school-stats" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+                <div>
+                  <span>Overall</span>
+                  <strong>{cand.overall}</strong>
+                </div>
+                <div>
+                  <span>Salary Ask</span>
+                  <strong>{formatCurrency(cand.annualSalary)}/yr</strong>
+                </div>
+              </div>
+
+              {isConfirming ? (
+                <div className="confirm-box" role="alert">
+                  <p>
+                    {coach.buyout > 0
+                      ? `Fire ${coach.name}, pay ${formatCurrency(coach.buyout)} buyout, and hire ${cand.name}?`
+                      : `Replace interim ${coach.name} with ${cand.name}?`}{' '}
+                    Budget impact: {salaryDelta >= 0 ? '+' : ''}
+                    {formatCurrency(salaryDelta)}/yr.
+                  </p>
+                  <div className="action-btn-row">
+                    <button
+                      type="button"
+                      className={coach.buyout > 0 ? 'btn-danger' : 'btn-primary'}
+                      onClick={() => {
+                        setConfirmHireId(null);
+                        onHireCoach(cand);
+                      }}
+                    >
+                      Confirm hire
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      onClick={() => setConfirmHireId(null)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  style={{ width: '100%', justifyContent: 'center', marginTop: 12 }}
+                  disabled={!buyoutCovered}
+                  onClick={() => setConfirmHireId(cand.id)}
+                >
+                  {buyoutCovered
+                    ? coach.buyout > 0
+                      ? `Hire (${formatCurrency(coach.buyout)} buyout)`
+                      : 'Hire'
+                    : `Need ${formatCurrency(coach.buyout)} cash`}
+                </button>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { CheckCircle2, AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
 import { isPendingDecision } from '../engine/state';
 import type { InboxMessage } from '../types/game';
@@ -66,14 +66,12 @@ export function InboxView({
             const hasChoices = Boolean(msg.choices && msg.choices.length > 0);
             const isResolved = Boolean(msg.resolvedChoiceId);
             const needsAction = isPendingDecision(msg);
+            const canMarkRead = !msg.read && !hasChoices;
 
             return (
-              <div
+              <article
                 key={msg.id}
                 className={`card inbox-card${msg.urgent && !isResolved ? ' urgent' : ''}${needsAction ? ' needs-action' : ''}`}
-                onClick={() => {
-                  if (!msg.read && !hasChoices) onMarkRead(msg.id);
-                }}
               >
                 <div className="inbox-card-head">
                   <div>
@@ -102,6 +100,15 @@ export function InboxView({
                         <CheckCircle2 size={12} /> Resolved
                       </span>
                     )}
+                    {canMarkRead && (
+                      <button
+                        type="button"
+                        className="btn-ghost btn-xs"
+                        onClick={() => onMarkRead(msg.id)}
+                      >
+                        <Check size={12} /> Mark read
+                      </button>
+                    )}
                     <span className="inbox-date">
                       {msg.year} Wk {msg.week}
                     </span>
@@ -126,7 +133,7 @@ export function InboxView({
                     <strong>Outcome:</strong> {msg.resolvedOutcome}
                   </div>
                 )}
-              </div>
+              </article>
             );
           })}
         </div>

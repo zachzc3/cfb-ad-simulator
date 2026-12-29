@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useReducer, useState, type CSSProperties } from 'react';
 import { BoostersView } from './components/BoostersView';
 import { CareersView } from './components/CareersView';
 import { CoachingView } from './components/CoachingView';
@@ -6,12 +6,15 @@ import { ComplianceView } from './components/ComplianceView';
 import { ConferenceView } from './components/ConferenceView';
 import { DashboardView } from './components/DashboardView';
 import { FacilitiesView } from './components/FacilitiesView';
+import { FeedbackBanner } from './components/FeedbackBanner';
 import { FinancesView } from './components/FinancesView';
 import { FiredView } from './components/FiredView';
 import { GuideCard } from './components/GuideCard';
 import { InboxView } from './components/InboxView';
 import { LegacyView } from './components/LegacyView';
 import { NewCareerView } from './components/NewCareerView';
+import { NilView } from './components/NilView';
+import { PhaseStepper } from './components/PhaseStepper';
 import { RecruitingView } from './components/RecruitingView';
 import { ScheduleView } from './components/ScheduleView';
 import { Sidebar } from './components/Sidebar';
@@ -20,10 +23,12 @@ import type { CoachCandidate, FacilityProject } from './data/operations';
 import {
   acceptJobOffer,
   adjustOperatingBudget,
+  advanceToNextEvent,
   advanceWeek,
   allocateCashToNil,
   createInitialGameState,
   extendHeadCoach,
+  formatCurrency,
   hireHeadCoach,
   isPendingDecision,
   markMessageRead,
@@ -32,6 +37,7 @@ import {
 } from './engine/state';
 import { holdFundraisingDrive, holdPressConference, type PressLine } from './engine/boosters';
 import { createBackup, readBackup } from './engine/backup';
+import { summarizeAction, summarizeAdvance, type FeedbackNotice } from './engine/feedback';
 import { currentStep, hideGuide, readStep, startGuide } from './engine/guide';
 import { chooseGoal, reviewLegacy } from './engine/legacy';
 import { fundRecruiting, payPlayer } from './engine/recruiting';
@@ -58,8 +64,8 @@ export function App() {
   const [, refreshSlots] = useReducer((count: number) => count + 1, 0);
   /** The empty slot a new career will go in, while its school is being chosen. */
   const [newCareerSlot, setNewCareerSlot] = useState<SlotId | null>(null);
-
   const [menuOpen, setMenuOpen] = useState(false);
+  const [notice, setNotice] = useState<FeedbackNotice | null>(null);
 
   useEffect(() => {
     saveGame(state, slot);
@@ -80,7 +86,19 @@ export function App() {
   };
 
   const handleAdvanceWeek = () => {
-    setState((prev) => advanceWeek(prev));
+    setState((prev) => {
+      const next = advanceWeek(prev);
+      if (next !== prev) setNotice(summarizeAdvance(prev, next, 1));
+      return next;
+    });
+  };
+
+  const handleFastForward = () => {
+    setState((prev) => {
+      const { state: next, steps } = advanceToNextEvent(prev);
+      if (steps > 0) setNotice(summarizeAdvance(prev, next, steps));
+      return next;
+    });
   };
 
   const handleResolveChoice = (messageId: string, choiceId: string) => {
@@ -92,15 +110,49 @@ export function App() {
   };
 
   const handleExtendCoach = () => {
-    setState((prev) => extendHeadCoach(prev));
+    setState((prev) => {
+      const next = extendHeadCoach(prev);
+      if (next !== prev) {
+        setNotice(
+          summarizeAction(
+            prev,
+            next,
+            `Extended ${next.school.headCoach.name}`,
+            `New deal: ${next.school.headCoach.contractYearsRemaining} yrs at ${formatCurrency(next.school.headCoach.annualSalary)}/yr.`
+          )
+        );
+      }
+      return next;
+    });
   };
 
   const handleHireCoach = (candidate: CoachCandidate) => {
-    setState((prev) => hireHeadCoach(prev, candidate));
+    setState((prev) => {
+      const next = hireHeadCoach(prev, candidate);
+      if (next !== prev) {
+        setNotice(
+          summarizeAction(
+            prev,
+            next,
+            `Hired ${candidate.name} (${candidate.archetype})`,
+            `OVR ${candidate.overall} · ${candidate.yearsRequested}-year deal at ${formatCurrency(candidate.annualSalary)}/yr.`
+          )
+        );
+      }
+      return next;
+    });
   };
 
   const handleAllocateNil = (amount: number) => {
-    setState((prev) => allocateCashToNil(prev, amount));
+    setState((prev) => {
+      const next = allocateCashToNil(prev, amount);
+      if (next !== prev) {
+        setNotice(
+          summarizeAction(prev, next, `Transferred ${formatCurrency(amount)} to NIL Collective`)
+        );
+      }
+      return next;
+    });
   };
 
   const handleAdjustBudget = (deltaExpenses: number, target: 'nil' | 'compliance') => {
@@ -108,11 +160,36 @@ export function App() {
   };
 
   const handleUpgradeFacility = (project: FacilityProject) => {
-    setState((prev) => upgradeFacility(prev, project));
+    setState((prev) => {
+      const next = upgradeFacility(prev, project);
+      if (next !== prev) {
+        setNotice(
+          summarizeAction(
+            prev,
+            next,
+            `Completed ${project.label}`,
+            `+${project.boost} facility grade.`
+          )
+        );
+      }
+      return next;
+    });
   };
 
   const handleHoldDrive = (target: 'cash' | 'nil') => {
-    setState((prev) => holdFundraisingDrive(prev, target));
+    setState((prev) => {
+      const next = holdFundraisingDrive(prev, target);
+      if (next !== prev) {
+        setNotice(
+          summarizeAction(
+            prev,
+            next,
+            `Fundraising drive completed (${target === 'cash' ? 'Cash reserves' : 'NIL pool'})`
+          )
+        );
+      }
+      return next;
+    });
   };
 
   const handleHoldPress = (line: PressLine) => {
@@ -137,6 +214,7 @@ export function App() {
     setCareersOpen(false);
     setNewCareerSlot(null);
     setMenuOpen(false);
+    setNotice(null);
   };
 
   const handleContinueCareer = (careerSlot: SlotId) => {
@@ -189,6 +267,7 @@ export function App() {
   };
 
   const handleAcceptOffer = (schoolId: string) => {
+    setNotice(null);
     setState((prev) => acceptJobOffer(prev, schoolId));
   };
 
@@ -200,8 +279,13 @@ export function App() {
   const unreadCount = state.inbox.filter((m) => !m.read || isPendingDecision(m)).length;
   const expiringCount = state.inbox.filter((m) => isPendingDecision(m) && m.weeksLeft === 1).length;
 
+  const schoolTheme = {
+    '--school-primary': state.school.primaryColor,
+    '--school-secondary': state.school.secondaryColor,
+  } as CSSProperties;
+
   return (
-    <div className="app-shell">
+    <div className="app-shell" style={schoolTheme}>
       <Sidebar
         activeTab={state.activeTab}
         unreadCount={unreadCount}
@@ -214,6 +298,7 @@ export function App() {
         clock={state.clock}
         postseasonGame={nextPostseasonGame(state)?.label}
         onAdvanceWeek={handleAdvanceWeek}
+        onFastForward={handleFastForward}
         onOpenCareers={() => setCareersOpen(true)}
         expiringCount={expiringCount}
         unreadCount={unreadCount}
@@ -221,6 +306,16 @@ export function App() {
         onToggleMenu={() => setMenuOpen((open) => !open)}
       />
       <main className="main-content">
+        <PhaseStepper clock={state.clock} />
+
+        {notice && (
+          <FeedbackBanner
+            notice={notice}
+            onNavigate={handleSelectTab}
+            onDismiss={() => setNotice(null)}
+          />
+        )}
+
         {guide && (
           <GuideCard
             status={guide}
@@ -249,12 +344,19 @@ export function App() {
             onHireCoach={handleHireCoach}
           />
         )}
-        {(state.activeTab === 'finances' || state.activeTab === 'nil') && (
+        {state.activeTab === 'finances' && (
           <FinancesView
-            mode={state.activeTab}
+            state={state}
+            onAdjustBudget={handleAdjustBudget}
+            onNavigate={handleSelectTab}
+          />
+        )}
+        {state.activeTab === 'nil' && (
+          <NilView
             state={state}
             onAllocateNil={handleAllocateNil}
             onAdjustBudget={handleAdjustBudget}
+            onNavigate={handleSelectTab}
           />
         )}
         {state.activeTab === 'facilities' && (
@@ -274,8 +376,36 @@ export function App() {
         {state.activeTab === 'recruiting' && (
           <RecruitingView
             state={state}
-            onFund={(plan) => setState((prev) => fundRecruiting(prev, plan))}
-            onPayPlayer={(list, id) => setState((prev) => payPlayer(prev, list, id))}
+            onFund={(plan) =>
+              setState((prev) => {
+                const next = fundRecruiting(prev, plan);
+                if (next !== prev) {
+                  setNotice(
+                    summarizeAction(
+                      prev,
+                      next,
+                      `Funded ${plan === 'all-in' ? 'all-in' : 'extra'} recruiting push`
+                    )
+                  );
+                }
+                return next;
+              })
+            }
+            onPayPlayer={(list, id) =>
+              setState((prev) => {
+                const next = payPlayer(prev, list, id);
+                if (next !== prev) {
+                  setNotice(
+                    summarizeAction(
+                      prev,
+                      next,
+                      list === 'leaving' ? 'Retained key player from portal' : 'Signed transfer portal player'
+                    )
+                  );
+                }
+                return next;
+              })
+            }
           />
         )}
         {state.activeTab === 'legacy' && (

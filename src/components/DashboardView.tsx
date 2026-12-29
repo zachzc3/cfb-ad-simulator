@@ -1,4 +1,4 @@
-import { ArrowRight, DollarSign, Shield, Trophy, Users } from 'lucide-react';
+import { ArrowRight, DollarSign, Flame, Shield, Target, Trophy, UserPlus, Users } from 'lucide-react';
 import { computeTeamRating, formatCurrency, isPendingDecision } from '../engine/state';
 import { projectBudget } from '../engine/economy';
 import { goalStatus } from '../engine/legacy';
@@ -7,6 +7,7 @@ import { latestGame } from '../engine/recap';
 import { postseasonWinChance } from '../engine/ratings';
 import { rivalrySeries } from '../engine/rivalry';
 import { GameRecapText } from './GameRecapText';
+import { RatingBreakdownCard } from './RatingBreakdownCard';
 import type { GameState, OfficeTab } from '../types/game';
 
 interface DashboardViewProps {
@@ -70,39 +71,44 @@ export function DashboardView({ state, onNavigate }: DashboardViewProps) {
         </div>
       )}
 
-      {leaving > 0 && (
-        <button type="button" className="goal-strip" onClick={() => onNavigate('recruiting')}>
-          <span>
-            <strong>Transfer portal:</strong> {leaving} key player{leaving === 1 ? '' : 's'} about to
-            leave
-          </span>
-          <span className="goal-link">
-            Make offers <ArrowRight size={14} />
-          </span>
-        </button>
-      )}
+      <div className="quick-strip" aria-label="Quick priorities">
+        {leaving > 0 && (
+          <button
+            type="button"
+            className="quick-pill warn"
+            onClick={() => onNavigate('recruiting')}
+          >
+            <UserPlus size={14} />
+            <span>
+              <strong>Portal:</strong> {leaving} leaving
+            </span>
+            <ArrowRight size={13} />
+          </button>
+        )}
 
-      {rivalry && (
-        <button type="button" className="goal-strip" onClick={() => onNavigate('schedule')}>
-          <span>
-            <strong>Rivalry week:</strong> {rivalry.holdsTrophy ? 'defend' : 'win back'} the{' '}
-            {rivalry.trophy} against {rivalry.opponent}
-          </span>
-          <span className="goal-link">
-            See the rivalry <ArrowRight size={14} />
-          </span>
-        </button>
-      )}
+        {rivalry && (
+          <button
+            type="button"
+            className="quick-pill rivalry"
+            onClick={() => onNavigate('schedule')}
+          >
+            <Flame size={14} />
+            <span>
+              <strong>Rivalry:</strong> {rivalry.trophy} vs {rivalry.opponent}
+            </span>
+            <ArrowRight size={13} />
+          </button>
+        )}
 
-      <button type="button" className="goal-strip" onClick={() => onNavigate('legacy')}>
-        <span>
-          <strong>Career goal:</strong>{' '}
-          {goal ? `${goal.goal.label} (${goal.progress} of ${goal.goal.target})` : 'none chosen yet'}
-        </span>
-        <span className="goal-link">
-          {goal ? 'See your legacy' : 'Pick one'} <ArrowRight size={14} />
-        </span>
-      </button>
+        <button type="button" className="quick-pill" onClick={() => onNavigate('legacy')}>
+          <Target size={14} />
+          <span>
+            <strong>Goal:</strong>{' '}
+            {goal ? `${goal.goal.label} (${goal.progress}/${goal.goal.target})` : 'Pick a career goal'}
+          </span>
+          <ArrowRight size={13} />
+        </button>
+      </div>
 
       <div className="kpi-grid">
         <div className="card">
@@ -137,13 +143,12 @@ export function DashboardView({ state, onNavigate }: DashboardViewProps) {
             {school.headCoach.name}
           </div>
           <div className="kpi-hint">
-            OVR {school.headCoach.overall} &middot;{' '}
+            OVR {school.headCoach.overall} &middot; {school.headCoach.archetype} &middot;{' '}
             {school.headCoach.isInterim
               ? 'Interim'
               : school.headCoach.contractYearsRemaining <= 1
                 ? 'Final year'
-                : `${school.headCoach.contractYearsRemaining} yrs left`}{' '}
-            &middot; Buyout {formatCurrency(school.headCoach.buyout)}
+                : `${school.headCoach.contractYearsRemaining} yrs left`}
           </div>
         </div>
 
@@ -232,10 +237,10 @@ export function DashboardView({ state, onNavigate }: DashboardViewProps) {
           </div>
           <div className="inbox-list">
             {priorityInbox.map((msg) => (
-              <div
+              <button
                 key={msg.id}
-                className={`inbox-item${msg.urgent && !msg.resolvedChoiceId ? ' urgent' : ''}`}
-                style={{ cursor: 'pointer' }}
+                type="button"
+                className={`inbox-item inbox-item-btn${msg.urgent && !msg.resolvedChoiceId ? ' urgent' : ''}`}
                 onClick={() => onNavigate('inbox')}
               >
                 <div className="inbox-meta">
@@ -250,7 +255,7 @@ export function DashboardView({ state, onNavigate }: DashboardViewProps) {
                 <div className="inbox-body">
                   {msg.resolvedOutcome ?? msg.body}
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         </div>
@@ -285,6 +290,10 @@ export function DashboardView({ state, onNavigate }: DashboardViewProps) {
                 </div>
               );
             })}
+          </div>
+
+          <div style={{ marginTop: 22 }}>
+            <RatingBreakdownCard school={school} compact />
           </div>
 
           <div className="card-title" style={{ marginTop: 22, marginBottom: 4 }}>

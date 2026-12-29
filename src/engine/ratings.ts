@@ -24,6 +24,47 @@ export function rosterBonus(roster: Roster | undefined): number {
   return Math.max(-MAX_ROSTER_SWING, Math.min(MAX_ROSTER_SWING, depth + impact * IMPACT_VALUE));
 }
 
+/** Maximum NIL collective pool that contributes to core team rating (18 * $1.2M). */
+export const NIL_RATING_CAP_DOLLARS = 21_600_000;
+/** Game-day rating edge granted by a Tactician head coach. */
+export const TACTICIAN_EDGE = 2;
+
+export interface RatingBreakdown {
+  total: number;
+  coach: number;
+  prestige: number;
+  facilities: number;
+  nil: number;
+  nilCapped: boolean;
+  nilUtilization: number;
+  roster: number;
+}
+
+/** Breaks down how coach, prestige, facilities, NIL, and roster form Team Rating. */
+export function describeRatingBreakdown(school: School): RatingBreakdown {
+  const nilFactor = Math.min(18, school.financials.nilCollectivePool / 1_200_000);
+  const facilityAvg =
+    (school.facilities.stadiumGrade +
+      school.facilities.trainingFacilityGrade +
+      school.facilities.lockerRoomGrade) /
+    3;
+  const coach = Math.round(school.headCoach.overall * 0.42 * 10) / 10;
+  const prestige = Math.round(school.prestige * 0.25 * 10) / 10;
+  const facilities = Math.round(facilityAvg * 0.18 * 10) / 10;
+  const nil = Math.round(nilFactor * 0.9 * 10) / 10;
+  const roster = Math.round(rosterBonus(school.roster) * 10) / 10;
+  return {
+    total: computeTeamRating(school),
+    coach,
+    prestige,
+    facilities,
+    nil,
+    nilCapped: school.financials.nilCollectivePool >= NIL_RATING_CAP_DOLLARS,
+    nilUtilization: clamp((school.financials.nilCollectivePool / NIL_RATING_CAP_DOLLARS) * 100, 0, 100),
+    roster,
+  };
+}
+
 /** Everything but the roster: coach, prestige, facilities and NIL. */
 export function coreRating(school: School): number {
   const nilFactor = Math.min(18, school.financials.nilCollectivePool / 1_200_000);
@@ -49,7 +90,8 @@ export function calculateWinProbability(
   opponentRating: number,
   isHome: boolean
 ): number {
-  return winChance(computeTeamRating(school), opponentRating, isHome ? 4 : -2);
+  const tacticianBonus = school.headCoach.archetype === 'Tactician' ? TACTICIAN_EDGE : 0;
+  return winChance(computeTeamRating(school), opponentRating, (isHome ? 4 : -2) + tacticianBonus);
 }
 
 /** Rating points that going all in adds for the rivalry game. */
