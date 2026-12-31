@@ -1,5 +1,6 @@
 import { STARTER_SCHOOLS } from '../data/schools';
 import { computeTeamRating, formatCurrency } from '../engine/state';
+import { DifficultyNote } from './DifficultyNote';
 import type { Legacy } from '../engine/legacy';
 import type { Firing } from '../types/game';
 
@@ -52,6 +53,7 @@ export function FiredView({
                 <p className="school-tagline" style={{ marginTop: 8 }}>
                   {school.tagline}
                 </p>
+                <DifficultyNote schoolId={school.id} />
                 <div className="school-stats">
                   <div>
                     <span>Team OVR</span>

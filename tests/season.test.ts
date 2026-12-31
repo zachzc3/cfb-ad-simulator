@@ -44,7 +44,7 @@ describe.each(SCHOOL_IDS)('a season at %s', (id) => {
       const expected =
         wins > target
           ? Math.min(11, target + 1)
-          : wins <= target - 3
+          : wins <= target - 2
             ? Math.max(4, target - 1)
             : target;
       expect(state.school.expectationWins).toBe(expected);
