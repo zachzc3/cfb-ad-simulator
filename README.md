@@ -40,6 +40,10 @@ They run on every pull request, and again before each publish. If one fails, the
 
 When a release adds a field to the saved game, add it to `ADDED_FIELDS` in `tests/saves.test.ts`.
 
+## Ballot Box Clicker
+
+`public/ballot-box/index.html` is a separate game: a political clicker that runs from one file with no build step. It is served at `/ballot-box/index.html`, both in development and on the published site. It saves to `localStorage` under its own key, so it does not affect AD Simulator saves.
+
 ## Project Structure
 
 ```
