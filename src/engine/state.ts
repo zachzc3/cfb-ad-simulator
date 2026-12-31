@@ -29,7 +29,7 @@ import { GOAL_REWARD, closeSeasonLegacy } from './legacy';
 import { conferenceTeams, createLeague, playLeagueWeek } from './league';
 import { playPostseasonWeek, startPostseason } from './postseason';
 import { recapSeasonGame } from './recap';
-import { AWARD_LABELS, awardEffects, pickAwards, playStats, recordStats } from './stats';
+import { AWARD_LABELS, awardEffects, describeAwards, pickAwards, playStats, recordStats } from './stats';
 import { calculateWinProbability, clamp, computeTeamRating, gameWinChance, simulateScore } from './ratings';
 import { rivalryEffects, rivalrySeries, rivalryWeekMessage } from './rivalry';
 import { PROGRAM_COUNT, createRoster, openPortal, turnOverRoster } from './recruiting';
@@ -66,6 +66,8 @@ const MAX_WIN_TARGET = 11;
 /** The Board remembers only part of past goodwill above this level each year. */
 const BOARD_NEUTRAL_LEVEL = 50;
 const GOODWILL_KEPT = 0.5;
+/** Board confidence that every finished season earns, before results are counted. */
+const SEASON_CREDIT = 3;
 /** Board confidence lost for a losing year, and for ending a year in debt. */
 const DEFICIT_PENALTY = 6;
 const DEBT_PENALTY = 20;
@@ -80,6 +82,11 @@ export const IGNORED_EFFECTS: Record<InboxMessage['category'], DecisionEffect> =
   finance: { boardConfidence: -5 },
   conference: { mediaReputation: -3, boardConfidence: -2 },
 };
+
+/** Brings a decision, halfway between the ones at kickoff and in rivalry week. */
+const MIDSEASON_WEEK = 6;
+/** Season-end messages that ask for a move, so no random event comes with them. */
+const BUSY_MESSAGES = ['portal-open', 'contract-ending', 'coach-retired', 'coach-offer', 'job-offer', 'investigation'];
 
 const COMPLIANCE_HISTORY = 12;
 
@@ -419,10 +426,12 @@ export function resolveInboxChoice(
   };
 }
 
-export function markMessageRead(state: GameState, messageId: string): GameState {
+/** Marks everything as read except decisions still waiting for an answer. */
+export function markNewsRead(state: GameState): GameState {
+  if (state.inbox.every((msg) => msg.read || isPendingDecision(msg))) return state;
   return {
     ...state,
-    inbox: state.inbox.map((m) => (m.id === messageId ? { ...m, read: true } : m)),
+    inbox: state.inbox.map((msg) => (isPendingDecision(msg) ? msg : { ...msg, read: true })),
   };
 }
 
@@ -799,20 +808,16 @@ export function advanceWeek(state: GameState): GameState {
     newLogs.push(
       `${state.clock.year} Regular Season Complete: ${wins}-${losses} (Target: ${nextSchool.expectationWins} wins).`
     );
-    nextInbox = [
-      first.isPlayer || second.isPlayer
-        ? postseasonMessage(
-            'title-game',
-            `You're in the ${nextSchool.conference.shortName} Championship`,
-            `A ${confWins}-${confLosses} conference record puts you in the title game against ${first.isPlayer ? second.name : first.name}. A win can also send you to the playoff.`
-          )
-        : postseasonMessage(
-            'title-game',
-            `${nextSchool.conference.shortName} Championship Is Set`,
-            `${first.name} will play ${second.name} for the title. You finished ${confWins}-${confLosses} in conference play and just missed out. Bowl and playoff picks come out after the game.`
-          ),
-      ...nextInbox,
-    ];
+    if (first.isPlayer || second.isPlayer) {
+      nextInbox = [
+        postseasonMessage(
+          'title-game',
+          `You're in the ${nextSchool.conference.shortName} Championship`,
+          `A ${confWins}-${confLosses} conference record puts you in the title game against ${first.isPlayer ? second.name : first.name}. A win can also send you to the playoff.`
+        ),
+        ...nextInbox,
+      ];
+    }
   }
 
   // The year closes after the postseason: bill it, then review the season
@@ -837,7 +842,7 @@ export function advanceWeek(state: GameState): GameState {
     nextSchool.financials.cashOnHand += netCash;
     nextSchool.financials.nilCollectivePool = nil.nextPool;
     nextSchool.stakeholders.boardConfidence = clamp(
-      fadeGoodwill(nextSchool.stakeholders.boardConfidence) + diff * 5,
+      fadeGoodwill(nextSchool.stakeholders.boardConfidence) + SEASON_CREDIT + diff * 5,
       0,
       100
     );
@@ -888,48 +893,34 @@ export function advanceWeek(state: GameState): GameState {
     };
     nextInbox = [recap, ...nextInbox];
 
+    /** Shown under the review, one to a line. */
+    const highlights = summary.postseasonResult ? [`Postseason: ${summary.postseasonResult}.`] : [];
     const awards = summary.awards ?? [];
     if (awards.length > 0) {
       Object.assign(nextSchool, applyDecisionEffects(nextSchool, awardEffects(awards)));
-      nextInbox = [
-        {
-          ...recap,
-          id: `awards-${state.clock.year}`,
-          from: 'Tessa Wynn',
-          role: 'Sports Information Director',
-          subject: `${state.clock.year} Season Awards`,
-          body: awards
-            .map(({ kind, name, position, line }) => `${AWARD_LABELS[kind]}: ${name}, ${position.toLowerCase()} (${line}).`)
-            .join(' '),
-          category: 'media',
-          urgent: false,
-        },
-        ...nextInbox,
-      ];
+      highlights.push(`Awards: ${describeAwards(awards)}.`);
       const honors = awards.filter(({ kind }) => kind !== 'mvp' && kind !== 'all-conference');
       for (const { kind, name } of honors) {
         newLogs.push(`${state.clock.year} Awards: ${name} named ${AWARD_LABELS[kind]}.`);
       }
     }
 
-    if (earned.goal || earned.milestones.length > 0) {
-      const { goal, milestones } = earned;
-      const lines = milestones.map(({ label, description }) => `${label} (${description.toLowerCase()})`);
-      const news = [
-        goal && `You reached your career goal: ${goal.label.toLowerCase()}. Pick your next one on the Legacy page.`,
-        lines.length > 0 && `New milestone${lines.length === 1 ? '' : 's'}: ${lines.join('; ')}.`,
-      ];
+    if (earned.milestones.length > 0) {
+      const lines = earned.milestones.map(({ label, description }) => `${label} (${description.toLowerCase()})`);
+      highlights.push(`New milestone${lines.length === 1 ? '' : 's'}: ${lines.join('; ')}.`);
+    }
+    if (earned.goal) {
       nextInbox = [
         {
           ...recap,
           id: `legacy-${state.clock.year}`,
-          subject: goal ? 'Career Goal Reached' : 'Into the Record Books',
-          body: news.filter(Boolean).join(' '),
+          subject: 'Career Goal Reached',
+          body: `You reached your career goal: ${earned.goal.label.toLowerCase()}. Pick your next one on the Legacy page.`,
           urgent: false,
         },
         ...nextInbox,
       ];
-      if (goal) newLogs.push(`${state.clock.year} Legacy: reached the goal “${goal.label}”.`);
+      newLogs.push(`${state.clock.year} Legacy: reached the goal “${earned.goal.label}”.`);
     }
 
     const reviewMessage = (
@@ -1079,6 +1070,7 @@ export function advanceWeek(state: GameState): GameState {
         );
       }
     }
+    recap.body = [recap.body, ...highlights].join('\n');
   }
 
   // Rolling over to a brand new year in Offseason
@@ -1140,9 +1132,15 @@ export function advanceWeek(state: GameState): GameState {
 
   // Spawn an AD decision event on phase transitions or occasionally during regular season
   const phaseChanged = nextClock.phase !== state.clock.phase;
+  // The end of the season can already be busy with players or the coach leaving
+  const hasOtherBusiness = nextInbox.some(
+    (msg) =>
+      BUSY_MESSAGES.some((id) => msg.id === `${id}-${nextClock.year}`) &&
+      nextClock.phase === 'coaching-carousel'
+  );
   const shouldSpawnEvent =
-    phaseChanged ||
-    (nextClock.phase === 'regular-season' && (nextClock.week === 4 || nextClock.week === 8));
+    (phaseChanged && !hasOtherBusiness) ||
+    (nextClock.phase === 'regular-season' && nextClock.week === MIDSEASON_WEEK);
 
   if (shouldSpawnEvent && !fired) {
     const context: EventContext = {
@@ -1210,13 +1208,13 @@ export function advanceWeek(state: GameState): GameState {
  * Fast-forwards the calendar cleanly:
  * - Outside regular season / postseason: advances to the next phase, stopping early
  *   for any newly arrived or expiring decision, or firing.
- * - During regular season: simulates up to 4 weeks, stopping early for any new or
- *   expiring decision, rivalry week, or the transition to postseason.
+ * - During regular season: simulates until the next new or expiring decision, rivalry
+ *   week, or the transition to postseason.
  */
 export function advanceToNextEvent(state: GameState): { state: GameState; steps: number } {
   if (state.fired) return { state, steps: 0 };
   const startPhase = state.clock.phase;
-  const maxSteps = startPhase === 'regular-season' ? 4 : startPhase === 'postseason' ? 1 : 4;
+  const maxSteps = startPhase === 'regular-season' ? 12 : startPhase === 'postseason' ? 1 : 4;
   let current = state;
   let steps = 0;
 

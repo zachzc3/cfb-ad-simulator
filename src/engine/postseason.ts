@@ -252,10 +252,6 @@ export function playPostseasonWeek(
       };
       done = false;
     } else {
-      announcement = {
-        subject: 'No Bowl This Year',
-        body: `It takes ${BOWL_WINS} wins to reach a bowl, and we had ${school.record.wins}. The season is over.`,
-      };
       if (expectsPlayoff) add({ boardConfidence: -8 });
       postseason.result ||= 'No bowl';
       done = true;

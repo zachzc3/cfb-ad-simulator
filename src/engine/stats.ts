@@ -221,6 +221,18 @@ export function pickAwards(school: School, wins: number): Award[] {
   ];
 }
 
+/** The year's awards in words. Players with more than one are named once. */
+export function describeAwards(awards: Award[]): string {
+  const players = new Map<string, Award[]>();
+  for (const award of awards) players.set(award.name, [...(players.get(award.name) ?? []), award]);
+  return [...players.values()]
+    .map((won) => {
+      const [{ name, position, line }] = won;
+      return `${name}, ${position.toLowerCase()}, ${won.map(({ kind }) => AWARD_LABELS[kind]).join(' and ')} (${line})`;
+    })
+    .join('; ');
+}
+
 /** A big award lifts the whole program a little. */
 export function awardEffects(awards: Award[]): DecisionEffect {
   const best = awards.some(({ kind }) => kind === 'player-of-year');

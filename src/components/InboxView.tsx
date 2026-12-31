@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
 import { isPendingDecision } from '../engine/state';
 import type { InboxMessage } from '../types/game';
@@ -8,136 +8,140 @@ interface InboxViewProps {
   inbox: InboxMessage[];
   cashOnHand: number;
   onResolveChoice: (messageId: string, choiceId: string) => void;
-  onMarkRead: (messageId: string) => void;
 }
 
-export function InboxView({
-  inbox,
-  cashOnHand,
-  onResolveChoice,
-  onMarkRead,
-}: InboxViewProps) {
-  const [filter, setFilter] = useState<'all' | 'pending'>('all');
+/** Older messages listed before the player asks for more. */
+const EARLIER_SHOWN = 10;
 
-  const items =
-    filter === 'pending'
-      ? inbox.filter((m) => isPendingDecision(m) || !m.read)
-      : inbox;
+export function InboxView({ inbox, cashOnHand, onResolveChoice }: InboxViewProps) {
+  /** Decisions made on this visit, which stay put so their outcome can be read. */
+  const [answered, setAnswered] = useState<string[]>([]);
+  const [showAll, setShowAll] = useState(false);
 
-  const pendingDecisions = inbox.filter(isPendingDecision).length;
+  const isDecision = (msg: InboxMessage) => isPendingDecision(msg) || answered.includes(msg.id);
+  const decisions = inbox.filter(isDecision);
+  const news = inbox.filter((msg) => !isDecision(msg) && !msg.read);
+  const earlier = inbox.filter((msg) => !isDecision(msg) && msg.read);
+  const pending = inbox.filter(isPendingDecision).length;
+
+  const handleResolve = (messageId: string, choiceId: string) => {
+    setAnswered((ids) => [...ids, messageId]);
+    onResolveChoice(messageId, choiceId);
+  };
 
   return (
     <div>
-      <div className="page-header page-header-row">
-        <div>
-          <h1 className="page-title">Inbox &amp; Decisions</h1>
-          <p className="page-subtitle">
-            {pendingDecisions > 0
-              ? `${pendingDecisions} decision${pendingDecisions === 1 ? '' : 's'} waiting for your call.`
-              : 'All caught up. Advance the calendar for new events.'}
-          </p>
-        </div>
-
-        <div className="segmented">
-          <button
-            type="button"
-            className={filter === 'all' ? 'active' : ''}
-            onClick={() => setFilter('all')}
-          >
-            All ({inbox.length})
-          </button>
-          <button
-            type="button"
-            className={filter === 'pending' ? 'active' : ''}
-            onClick={() => setFilter('pending')}
-          >
-            Action Needed ({pendingDecisions})
-          </button>
-        </div>
+      <div className="page-header">
+        <h1 className="page-title">Inbox &amp; Decisions</h1>
+        <p className="page-subtitle">
+          {pending > 0
+            ? `${pending} decision${pending === 1 ? '' : 's'} waiting for your call.`
+            : 'All caught up. Advance the calendar for new events.'}
+        </p>
       </div>
 
-      {items.length === 0 ? (
-        <div className="card" style={{ padding: 28, color: 'var(--text-muted)' }}>
-          No messages in this view right now.
-        </div>
-      ) : (
+      {decisions.length + news.length > 0 && (
         <div className="inbox-stack">
-          {items.map((msg) => {
-            const hasChoices = Boolean(msg.choices && msg.choices.length > 0);
-            const isResolved = Boolean(msg.resolvedChoiceId);
-            const needsAction = isPendingDecision(msg);
-            const canMarkRead = !msg.read && !hasChoices;
-
-            return (
-              <article
-                key={msg.id}
-                className={`card inbox-card${msg.urgent && !isResolved ? ' urgent' : ''}${needsAction ? ' needs-action' : ''}`}
-              >
-                <div className="inbox-card-head">
-                  <div>
-                    <div className="inbox-meta-line">
-                      <span className={`cat-pill cat-${msg.category}`}>{msg.category}</span>
-                      <span>
-                        {msg.from} &middot; {msg.role}
-                      </span>
-                    </div>
-                    <h2 className="inbox-card-title">{msg.subject}</h2>
-                  </div>
-                  <div className="inbox-card-right">
-                    {needsAction && (
-                      <span className="status-chip chip-warn">
-                        <AlertTriangle size={12} />{' '}
-                        {msg.weeksLeft === undefined
-                          ? 'Decision'
-                          : msg.weeksLeft === 1
-                            ? 'Due this week'
-                            : `${msg.weeksLeft} weeks left`}
-                      </span>
-                    )}
-                    {msg.expired && <span className="status-chip chip-danger">Expired</span>}
-                    {isResolved && (
-                      <span className="status-chip chip-ok">
-                        <CheckCircle2 size={12} /> Resolved
-                      </span>
-                    )}
-                    {canMarkRead && (
-                      <button
-                        type="button"
-                        className="btn-ghost btn-xs"
-                        onClick={() => onMarkRead(msg.id)}
-                      >
-                        <Check size={12} /> Mark read
-                      </button>
-                    )}
-                    <span className="inbox-date">
-                      {msg.year} Wk {msg.week}
+          {[...decisions, ...news].map((msg) => (
+            <article
+              key={msg.id}
+              className={`card inbox-card${msg.urgent && !msg.resolvedChoiceId ? ' urgent' : ''}${isPendingDecision(msg) ? ' needs-action' : ''}`}
+            >
+              <div className="inbox-card-head">
+                <div>
+                  <div className="inbox-meta-line">
+                    <span className={`cat-pill cat-${msg.category}`}>{msg.category}</span>
+                    <span>
+                      {msg.from} &middot; {msg.role}
                     </span>
                   </div>
+                  <h2 className="inbox-card-title">{msg.subject}</h2>
                 </div>
-
-                {msg.followsUp && (
-                  <p className="inbox-follow-up">Because of your earlier decision: {msg.followsUp}</p>
-                )}
-                <p className="inbox-card-body">{msg.body}</p>
-
-                {needsAction && (
-                  <DecisionChoices
-                    msg={msg}
-                    cashOnHand={cashOnHand}
-                    onResolveChoice={onResolveChoice}
-                  />
-                )}
-
-                {msg.resolvedOutcome && (
-                  <div className={`resolved-box${msg.expired ? ' expired' : ''}`}>
-                    <strong>Outcome:</strong> {msg.resolvedOutcome}
-                  </div>
-                )}
-              </article>
-            );
-          })}
+                <div className="inbox-card-right">
+                  <StatusChip msg={msg} />
+                  <span className="inbox-date">
+                    {msg.year} Wk {msg.week}
+                  </span>
+                </div>
+              </div>
+              <MessageText msg={msg} />
+              {isPendingDecision(msg) && (
+                <DecisionChoices
+                  msg={msg}
+                  cashOnHand={cashOnHand}
+                  onResolveChoice={handleResolve}
+                />
+              )}
+              <Outcome msg={msg} />
+            </article>
+          ))}
         </div>
       )}
+
+      {earlier.length > 0 && (
+        <section className="card inbox-earlier" aria-label="Earlier messages">
+          <h2 className="card-title">Earlier</h2>
+          {(showAll ? earlier : earlier.slice(0, EARLIER_SHOWN)).map((msg) => (
+            <details key={msg.id}>
+              <summary>
+                <span className="inbox-earlier-subject">{msg.subject}</span>
+                {msg.expired && <span className="status-chip chip-danger">Missed</span>}
+                <span className="inbox-date">
+                  {msg.year} Wk {msg.week}
+                </span>
+              </summary>
+              <MessageText msg={msg} />
+              <Outcome msg={msg} />
+            </details>
+          ))}
+          {!showAll && earlier.length > EARLIER_SHOWN && (
+            <button type="button" className="btn-ghost" onClick={() => setShowAll(true)}>
+              Show {earlier.length - EARLIER_SHOWN} older
+            </button>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function StatusChip({ msg }: { msg: InboxMessage }) {
+  if (isPendingDecision(msg)) {
+    return (
+      <span className="status-chip chip-warn">
+        <AlertTriangle size={12} />{' '}
+        {msg.weeksLeft === undefined
+          ? 'Decision'
+          : msg.weeksLeft === 1
+            ? 'Due this week'
+            : `${msg.weeksLeft} weeks left`}
+      </span>
+    );
+  }
+  if (!msg.resolvedChoiceId) return null;
+  return (
+    <span className="status-chip chip-ok">
+      <CheckCircle2 size={12} /> Resolved
+    </span>
+  );
+}
+
+function MessageText({ msg }: { msg: InboxMessage }) {
+  return (
+    <>
+      {msg.followsUp && (
+        <p className="inbox-follow-up">Because of your earlier decision: {msg.followsUp}</p>
+      )}
+      <p className="inbox-card-body">{msg.body}</p>
+    </>
+  );
+}
+
+function Outcome({ msg }: { msg: InboxMessage }) {
+  if (!msg.resolvedOutcome) return null;
+  return (
+    <div className={`resolved-box${msg.expired ? ' expired' : ''}`}>
+      <strong>Outcome:</strong> {msg.resolvedOutcome}
     </div>
   );
 }

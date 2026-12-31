@@ -4,11 +4,12 @@ import type { OfficeTab } from '../types/game';
 
 interface FeedbackBannerProps {
   notice: FeedbackNotice;
+  activeTab: OfficeTab;
   onNavigate: (tab: OfficeTab) => void;
   onDismiss: () => void;
 }
 
-export function FeedbackBanner({ notice, onNavigate, onDismiss }: FeedbackBannerProps) {
+export function FeedbackBanner({ notice, activeTab, onNavigate, onDismiss }: FeedbackBannerProps) {
   return (
     <section
       className={`feedback-banner tone-${notice.tone}`}
@@ -30,7 +31,7 @@ export function FeedbackBanner({ notice, onNavigate, onDismiss }: FeedbackBanner
         )}
       </div>
       <div className="feedback-actions">
-        {notice.actionTab && notice.actionLabel && (
+        {notice.actionTab && notice.actionTab !== activeTab && notice.actionLabel && (
           <button
             type="button"
             className="btn-ghost"

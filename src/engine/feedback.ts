@@ -122,12 +122,12 @@ export function summarizeAdvance(
     const losses = newGames.length - wins;
     title = `Simulated ${newGames.length} weeks (${wins}-${losses})`;
     const last = newGames[newGames.length - 1];
-    detail = `Latest: ${last.result} ${last.teamScore}-${last.opponentScore} ${last.isHome ? 'vs' : '@'} ${last.opponentName}.`;
+    detail = `Latest: ${last.result} ${last.teamScore}-${last.opponentScore} ${last.isHome ? 'vs' : '@'} ${last.opponentName}`;
     tone = wins >= losses ? 'win' : 'loss';
   } else if (prev.clock.phase === 'postseason' && next.postseason?.result && next.postseason.result !== prev.postseason?.result) {
     title = next.postseason.result;
     detail = next.log[0];
-    tone = next.postseason.result.toLowerCase().includes('lost') ? 'loss' : 'win';
+    tone = /lost|no bowl/i.test(next.postseason.result) ? 'loss' : 'win';
   } else if (steps > 1) {
     title = `Advanced ${steps} weeks to ${formatPhase(next.clock.phase)}, Wk ${next.clock.week}`;
   }
