@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ballot Box Clicker</title>
-<meta name="claude:search" content="A political clicker and idle game. Click an illustrated ballot box to collect votes, hire campaign staff, win timed election nights and climb from student council to Leader of Earth, then restart in other worlds such as the UK, India, ancient Rome and Mars. Bright campaign-poster look with a scene that changes as you rise. Similar to Cookie Clicker, an incremental or tycoon game with prestige.">
+<meta name="claude:search" content="A political clicker and idle game. Click an illustrated ballot box to collect votes, hire campaign staff, win timed election nights and climb from student council to Leader of Earth, then restart in other worlds such as the UK, France, India, Brazil, Japan, ancient Rome and Mars. Bright campaign-poster look with a scene that changes as you rise. Similar to Cookie Clicker, an incremental or tycoon game with prestige.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
 <style>
@@ -186,6 +186,16 @@ const WORLDS={
      {name:'The government benches',why:'Collect a red box. Each office gives staff x1.5.',b:'staff',of:[['Member of Parliament','Sir Peregrine Fanshawe'],['Chancellor of the Exchequer','A spreadsheet with a tie']]},
      {name:'The opposition benches',why:'Shout at the dispatch box. Each office gives clicks x2.',b:'click',of:[['Backbench MP','Dame Agatha Pike'],['Leader of the Opposition','Three rivals in one long coat']]}]},
    ['Prime Minister','The outgoing PM and a lettuce'],['Leader of Earth','The Global Council of Everyone Else']]},
+ france:{name:'France',need:1,mult:20,lp:4,twist:'Two-round voting: if time runs out but you have half the votes you need, you get a 10-second runoff.',runoff:10,
+  c:{hud:'#2a2f7a',acc:'#d4304a',on:'#fff',tint:'#ecebfb',sky:['#a99be0','#ffe1d3'],ground:'#7fa65a',g2:'#5f8a48',wall:'#f3ead8',shade:'#cdbfae',roof:'#5d6a86'},marks:['school','hall','eiffel'],
+  ladder:[['Class delegate','Camille, who files complaints for fun'],['Student council vice president','Théo and his very long scarf'],['Municipal councillor','The baker everyone loves'],['Deputy mayor','Monsieur Lenoir, always at lunch'],['Mayor','A mayor with nine grandchildren on the ballot'],['Departmental councillor','Geneviève, defender of roundabouts'],
+   {q:'The region or the party?',fork:[
+     {name:'The region',why:'Run the trains and the schools. Each office gives staff x1.5.',b:'staff',of:[['Regional councillor','A cheesemaker with a manifesto'],['Regional president','Three rival cheeses, united']]},
+     {name:'The party',why:'Give speeches until midnight. Each office gives clicks x2.',b:'click',of:[['Local party secretary','Bastien, who brought his own podium'],['Party leader','The founder, who has quit five times']]}]},
+   {q:'National Assembly or Senate?',fork:[
+     {name:'The National Assembly',why:'Loud, and on television. Each office gives clicks x2.',b:'click',of:[['National Assembly deputy','A philosopher with an open collar'],['Prime minister','Last week\'s prime minister']]},
+     {name:'The Senate',why:'Calm, and well upholstered. Each office gives staff x1.5.',b:'staff',of:[['Senator','Hubert, who came with the building'],['President of the Senate','An extremely comfortable armchair']]}]},
+   ['President of the Republic','Eleven candidates and a general strike'],['Leader of Earth','The Global Council of Everyone Else']]},
  india:{name:'India',need:1,mult:200,lp:4,twist:'The biggest electorate anywhere: staff collect 60% more votes.',staff:1.6,
   c:{hud:'#7a1d5a',acc:'#ff8a1f',on:'#14183a',tint:'#fbe9f3',sky:['#ff9d4d','#ffe6ac'],ground:'#b98a45',g2:'#9a6d33',wall:'#e9b98a',shade:'#bd7f55',roof:'#a5483a'},marks:['school','hall','drum'],
   ladder:[['Class monitor','Rohan, the teacher\'s favourite'],['Student union president','Priya, with the megaphone'],['Gram panchayat member','Uncle ji from the tea stall'],['Sarpanch','The last sarpanch\'s cousin'],['Municipal councillor','Mr. Mehta, who brought sweets'],['Mayor','Madam Iyer, ribbon cutter'],
@@ -196,6 +206,26 @@ const WORLDS={
      {name:'Lok Sabha',why:'Win the crowd. Each office gives clicks x2.',b:'click',of:[['Lok Sabha member','A twelve-hour roadshow'],['Union minister','Minister of Very Long Speeches']]},
      {name:'Rajya Sabha',why:'Win the members. Each office gives staff x1.5.',b:'staff',of:[['Rajya Sabha member','A retired judge'],['Leader of the House','The seating chart itself']]}]},
    ['Prime Minister','A coalition of 38 parties'],['Leader of Earth','The Global Council of Everyone Else']]},
+ brazil:{name:'Brazil',need:2,mult:1500,lp:5,twist:'Carnival season: every boost from a golden ballot lasts twice as long.',boost:2,
+  c:{hud:'#0f6e3a',acc:'#ffcc29',on:'#14183a',tint:'#e6f5ea',sky:['#2fb3d9','#d5f4ea'],ground:'#d9a860',g2:'#3f9a57',wall:'#f8f8f4',shade:'#c3ccd6',roof:'#d9703f'},marks:['school','hall','brasilia'],
+  ladder:[['Class representative','Joãozinho, king of recess'],['Student union president','Bia, who has a drum line'],['Neighbourhood association president','Dona Lourdes, who sees everything'],['Guardianship council member','Seu Jorge from the corner bakery'],['City councillor','A candidate registered as Batman'],['Mayor','The mayor\'s twin brother'],
+   {q:'State assembly or governor\'s palace?',fork:[
+     {name:'The state assembly',why:'Count every vote. Each office gives staff x1.5.',b:'staff',of:[['State deputy','A retired goalkeeper'],['State assembly speaker','The goalkeeper\'s old coach']]},
+     {name:'The governor\'s palace',why:'Cut every ribbon. Each office gives clicks x2.',b:'click',of:[['State secretary','Dr. Fonseca, fan of folders'],['Governor','A soap opera villain, playing himself']]}]},
+   {q:'Congress or the executive?',fork:[
+     {name:'The National Congress',why:'Make friends in thirty parties. Each office gives staff x1.5.',b:'staff',of:[['Federal deputy','A singer with one enormous hit'],['Senator','Senator Teixeira, who naps in session']]},
+     {name:'The executive',why:'Tour all 26 states. Each office gives clicks x2.',b:'click',of:[['Government minister','The Minister of Meetings'],['Vice president','A sound truck with no driver']]}]},
+   ['President of Brazil','The whole second round'],['Leader of Earth','The Global Council of Everyone Else']]},
+ japan:{name:'Japan',need:2,mult:4000,lp:5,twist:'Perfect timing: each staff type also doubles at 5 and at 75.',miles:[5,75],
+  c:{hud:'#30335f',acc:'#d62f50',on:'#fff',tint:'#fdecef',sky:['#f5a9c0','#fff1ea'],ground:'#8fae6b',g2:'#6c9255',wall:'#f7f3ec',shade:'#cfc6c4',roof:'#47506f'},marks:['school','castle','diet'],
+  ladder:[['Class representative','Haruto, who is never late'],['Student council president','Sakura, undefeated since year one'],['Neighbourhood association chair','Mr. Tanaka and his recycling chart'],['PTA president','Nobody. Nobody wants this job'],['City assembly member','A white-gloved man in a sound van'],['Mayor','The town\'s mascot, a giant radish'],
+   {q:'The assembly or the governor\'s office?',fork:[
+     {name:'The prefectural assembly',why:'Read every page. Each office gives staff x1.5.',b:'staff',of:[['Prefectural assembly member','Mrs. Mori, who has read them all'],['Assembly speaker','The most polite man in the prefecture']]},
+     {name:'The governor\'s office',why:'Promote the local noodles. Each office gives clicks x2.',b:'click',of:[['Vice governor','An efficient vending machine'],['Governor','A former game show host']]}]},
+   {q:'Cabinet or party leadership?',fork:[
+     {name:'The cabinet',why:'Line up on the red stairs. Each office gives clicks x2.',b:'click',of:[['House of Representatives member','The third generation of the same family'],['Cabinet minister','Someone with a very fine stamp']]},
+     {name:'The party leadership',why:'Balance every faction. Each office gives staff x1.5.',b:'staff',of:[['House of Councillors member','A retired wrestler'],['Party secretary-general','Five factions at one dinner']]}]},
+   ['Prime Minister','The last four prime ministers'],['Leader of Earth','The Global Council of Everyone Else']]},
  rome:{name:'Ancient Rome',need:2,mult:1e4,lp:6,twist:'No phones, just your voice: clicks x4, staff collect 30% less.',click:4,staff:.7,
   c:{hud:'#7b1c2c',acc:'#e0a92e',on:'#14183a',tint:'#fbebe4',sky:['#ee8a5c','#fbdcae'],ground:'#c6a05c',g2:'#a8834a',wall:'#f3e6cf',shade:'#cfae85',roof:'#b5563a'},marks:['temple','aqueduct','arena'],
   ladder:[['Best toga in class','Little Gaius'],['Leader of the youth games','Marcus the Loud'],['Military tribune','Titus, tripping over his sword'],['Quaestor','Lucius, who lost the treasury'],['Aedile','A lion with good name recognition'],['Tribune of the plebs','Servius the Baker'],
@@ -234,7 +264,7 @@ const NEWS=[
  ['Someone built a life-size butter sculpture of you.',['Give a speech beside it',.5,'Buttery smooth delivery.','It melted during the good bit.',160],['Send a thank-you card','Good manners win votes.',45]],
  ['Your rival challenges you to a pie-eating contest.',['Accept',.5,'Three pies. No regrets.','You finished second to a dentist.',170],['Judge it instead','Fair, firm and full.',50]],
  ['The campaign bus has taken a wrong turn into a parade.',['Join the parade',.6,'Best float by a mile.','You were behind the horses.',140],['Wave and reverse','Beep. Beep. Votes.',45]]];
-const ACH=[['c1','First ballot','Cast one vote by hand',s=>s.clicks>=1],['c500','Sore finger','Click 500 times',s=>s.clicks>=500],['c5k','Iron wrist','Click 5,000 times',s=>s.clicks>=5000],['v1','A whole person','Collect one full vote',s=>s.life>=1],['v1m','Landslide','Collect 1 million votes',s=>s.life>=1e6],['v8b','Everyone alive','Collect 8 billion votes',s=>s.life>=8e9],['v1q','Who is voting?','Collect 1 quadrillion votes',s=>s.life>=1e15],['r1','Sworn in','Win your first office',s=>s.wins>=1],['r25','Career politician','Win 25 offices',s=>s.wins>=25],['l1','Concession speech','Lose an election',s=>s.losses>=1],['g10','Gold rush','Catch 10 golden ballots',s=>s.golds>=10],['s100','Full office','Employ 100 staff',s=>s.staff.reduce((a,b)=>a+b)>=100],['n10','Spin doctor','Answer 10 news stories',s=>s.news>=10],['e1','Pale blue dot','Lead the Earth',s=>s.done>=1],['e3','World traveller','Finish in 3 different worlds',s=>Object.keys(s.fin).length>=3],['e5','Everything, everywhere','Finish in all 5 worlds',s=>Object.keys(s.fin).length>=5]];
+const ACH=[['c1','First ballot','Cast one vote by hand',s=>s.clicks>=1],['c500','Sore finger','Click 500 times',s=>s.clicks>=500],['c5k','Iron wrist','Click 5,000 times',s=>s.clicks>=5000],['v1','A whole person','Collect one full vote',s=>s.life>=1],['v1m','Landslide','Collect 1 million votes',s=>s.life>=1e6],['v8b','Everyone alive','Collect 8 billion votes',s=>s.life>=8e9],['v1q','Who is voting?','Collect 1 quadrillion votes',s=>s.life>=1e15],['r1','Sworn in','Win your first office',s=>s.wins>=1],['r25','Career politician','Win 25 offices',s=>s.wins>=25],['l1','Concession speech','Lose an election',s=>s.losses>=1],['g10','Gold rush','Catch 10 golden ballots',s=>s.golds>=10],['s100','Full office','Employ 100 staff',s=>s.staff.reduce((a,b)=>a+b)>=100],['n10','Spin doctor','Answer 10 news stories',s=>s.news>=10],['e1','Pale blue dot','Lead the Earth',s=>s.done>=1],['e3','World traveller','Finish in 3 different worlds',s=>Object.keys(s.fin).length>=3],['e5','Everything, everywhere','Finish in 5 different worlds',s=>Object.keys(s.fin).length>=5],['e8','Frequent flyer','Finish in all 8 worlds',s=>Object.keys(s.fin).length>=8]];
 
 /* ---------- Rules (no page access in this part) ---------- */
 const fresh=()=>({ver:1,votes:0,term:0,life:0,clicks:0,staff:STAFF.map(()=>0),up:{hand:0,speech:0,gotv:0},world:'usa',rung:0,path:{},prom:{},pending:null,race:null,buffs:[],gold:null,goldIn:45,newsIn:70,story:null,lp:0,lpAll:0,perk:{},done:0,fin:{},wins:0,losses:0,golds:0,news:0,ach:{},auto:0,time:0,last:Date.now(),amt:1,sound:false});
@@ -255,7 +285,7 @@ function rungs(){ // flat ladder; undecided forks appear as {seg,q,fork}
 const pathMult=(b,m)=>rungs().slice(0,S.rung).reduce((a,o)=>o.b===b?a*m:a,1);
 const buff=k=>S.buffs.reduce((a,b)=>b.k===k||b.k==='all'?a*b.m:a,1);
 const allMult=()=>1.3**S.rung*(1+.05*S.lpAll)*(1+.02*Object.keys(S.ach).length);
-const mile=n=>2**([10,25,50].filter(x=>n>=x).length+Math.floor(n/100));
+const mile=n=>2**([10,25,50,...(W().miles||[])].filter(x=>n>=x).length+Math.floor(n/100));
 let M={};
 function calc(){ // cached multipliers, refreshed whenever state changes
  const a=allMult();
@@ -287,7 +317,7 @@ function file(){
  if(!o||o.fork||S.race||S.pending||S.votes<c)return false;
  S.votes-=c;S.race={t:0,dur:raceLen(),you:0,them:rivalTotal(S.rung),cost:c};return true;
 }
-const rivalNow=r=>{const p=Math.min(1,r.t/r.dur);return r.them*Math.min(1,p*.75+.25*p*p)};
+const rivalNow=r=>{if(r.second)return r.them;const p=Math.min(1,r.t/r.dur);return r.them*Math.min(1,p*.75+.25*p*p)};
 function endRace(won){
  const r=S.race,o=rungs()[S.rung];S.race=null;
  if(!won){S.losses++;S.votes+=r.cost/2;return on('lost',o)}
@@ -302,7 +332,7 @@ function promise(k){
  if(k==='cheque')gain(M.base*900+perClick()*300);
 }
 const goldRate=()=>1.4**pr('statue')*1.25**pk('tie')*(W().gold||1);
-const addBuff=(k,m,t,n)=>{t*=1.5**pr('wifi');S.buffs=S.buffs.filter(b=>b.n!==n);S.buffs.push({k,m,t,n})};
+const addBuff=(k,m,t,n)=>{t*=1.5**pr('wifi')*(W().boost||1);S.buffs=S.buffs.filter(b=>b.n!==n);S.buffs.push({k,m,t,n})};
 function catchGold(){
  if(!S.gold)return;S.gold=null;S.golds++;
  const r=Math.random();
@@ -332,7 +362,9 @@ function tick(dt){
  S.time+=dt;gain(vps()*dt);
  S.auto+=M.auto*dt;while(S.auto>=1){S.auto--;click(false)}
  if(S.buffs.length){S.buffs.forEach(b=>b.t-=dt);S.buffs=S.buffs.filter(b=>b.t>0)}
- if(S.race){S.race.t+=dt;if(S.race.you>=S.race.them)endRace(true);else if(S.race.t>=S.race.dur)endRace(false)}
+ if(S.race){S.race.t+=dt;if(S.race.you>=S.race.them)endRace(true);else if(S.race.t>=S.race.dur){
+  if(W().runoff&&!S.race.second&&S.race.you>=S.race.them/2){S.race.second=true;S.race.t=0;S.race.dur=W().runoff;on('runoff')}
+  else endRace(false)}}
  if(S.gold){if((S.gold.t-=dt)<=0)S.gold=null}
  else if((S.goldIn-=dt*goldRate())<=0){S.goldIn=70+Math.random()*70;S.gold={t:13,x:6+Math.random()*66,y:8+Math.random()*40}}
  if(S.story){if((S.story.t-=dt)<=0)S.story=null}
@@ -390,9 +422,13 @@ const MARK={ // each stands on y=560, centred on x=300
  dome:c=>R(70,430,460,130,c.wall)+R(400,430,130,130,c.shade)+rep(5,i=>R(88+i*26,450,12,42,c.shade)+R(412+i*23,450,11,42,'#9aa0bd'))+R(200,410,200,150,c.wall)+R(340,410,60,150,c.shade)+cols(212,440,8,23,13,105,c)+P('M192 440l108 -48 108 48z',c.wall)+P('M300 392l108 48h-70z',c.shade)+R(222,340,156,58,c.wall)+cols(228,342,9,17,9,56,c)+P('M226 340q0 -96 74 -100q74 4 74 100z',c.wall)+P('M316 242q58 16 58 98h-38q4 -60 -20 -98z',c.shade)+R(286,212,28,32,c.wall)+R(302,212,12,32,c.shade)+P('M282 214l18 -28 18 28z',c.wall)+R(60,548,480,14,c.wall)+flag(110,376,c),
  tower:c=>R(60,430,340,130,c.wall)+rep(11,i=>R(70+i*30,450,14,50,c.shade)+P(`M${64+i*30} 432l7 -26 7 26z`,c.wall))+rep(11,i=>R(70+i*30,512,14,40,c.shade))+R(60,430,340,7,c.shade)+R(400,250,84,310,c.wall)+R(456,250,28,310,c.shade)+rep(3,i=>R(416+i*18,350,7,190,c.shade))+R(392,244,100,86,c.wall)+R(464,244,28,86,c.shade)+C(437,287,33,'#fff','stroke="#14183a" stroke-width="5"')+P('M437 266v22l14 9','none','stroke="#14183a" stroke-width="5"')+P('M392 246l50 -118 50 118z',c.roof)+P('M442 128l50 118h-26z','#14183a','opacity=".3"')+flag(120,370,c),
  drum:c=>P('M200 402q0 -84 100 -84t100 84z',c.wall)+P('M330 321q70 14 70 81h-44q0 -50 -26 -81z',c.shade)+R(296,284,8,36,c.roof)+P('M64 436q236 -66 472 0v124H64z',c.roof)+P('M400 410q80 6 136 26v124H400z','#14183a','opacity=".18"')+rep(15,i=>{const y=438-26*Math.sin((i+.5)/15*Math.PI);return R(74+i*31,y,14,560-y,c.wall)+R(83+i*31,y,5,560-y,c.shade)})+P('M56 440q244 -72 488 0v14q-244 -72 -488 0z',c.wall)+R(56,546,488,16,c.wall)+flag(298,232,c),
+ eiffel:c=>rep(4,i=>R([20,96,430,506][i],[452,436,440,456][i],74,120,c.wall)+R([72,148,482,558][i],[452,436,440,456][i],22,120,c.shade)+P(`M${[14,90,424,500][i]} ${[454,438,442,458][i]}l12 -30h62l12 30z`,c.roof)+rep(6,j=>R([30,106,440,516][i]+j%3*18,[466,450,454,470][i]+(j>2?44:0),9,28,'#ffe9a8')))+P('M176 560Q276 430 292 170h16Q324 430 424 560H362Q352 500 300 498T238 560z','#8a6a52')+P('M308 170Q324 430 424 560H362Q352 512 318 501Q312 330 303 170z','#66493a')+P('M222 540l52 -62M262 502l-34 -14M378 540l-52 -62M338 502l34 -14M262 470l64 -68M338 470l-64 -68M276 384l40 -56M324 384l-40 -56M286 310l24 -46M314 310l-24 -46','none','stroke="#f0d9b8" stroke-width="4" opacity=".75"')+R(218,478,164,13,'#5a4034')+R(258,388,84,11,'#5a4034')+R(284,204,32,9,'#5a4034')+R(298,122,4,54,'#5a4034')+R(160,552,280,10,c.wall),
+ brasilia:c=>R(254,236,40,300,c.wall)+R(306,236,40,300,c.wall)+R(280,236,14,300,c.shade)+R(332,236,14,300,c.shade)+rep(17,i=>R(258,248+i*16,20,6,'#6fa9c4')+R(310,248+i*16,20,6,'#6fa9c4'))+R(294,372,12,34,c.shade)+R(60,498,480,20,c.wall)+R(60,512,480,8,c.shade)+R(84,520,432,40,'#3f7f9c')+rep(12,i=>R(84+i*38,520,7,40,c.wall))+P('M92 498q10 -58 72 -58t72 58z',c.wall)+P('M182 442q46 8 54 56h-30q-2 -38 -24 -56z',c.shade)+P('M372 440h150q-14 58 -56 58h-38q-42 0 -56 -58z',c.wall)+P('M476 440h46q-14 58 -56 58h-18q24 -14 28 -58z',c.shade)+R(40,548,520,14,c.wall)+flag(22,430,c),
+ castle:c=>P('M120 560l34 -84h292l34 84z','#8d8f9c')+P('M400 476h46l34 84h-58z','#6d7080')+rep(3,j=>rep(6,i=>R(150+i*50+(j%2)*22,488+j*24,34,3,'#6d7080')))+[[172,404,256,74],[206,318,188,60],[240,240,120,52]].map(([x,y,w,k])=>R(x,y,w,k,c.wall)+R(x+w*.68,y,w*.32,k,c.shade)+rep(4,i=>R(x+w*.12+i*w*.22,y+k*.42,w*.09,k*.36,'#14183a'))+P(`M${x-34} ${y+6}q26 -6 46 -36h${w-24}q20 30 46 36z`,c.roof)+P(`M${x+w*.66} ${y-30}h${w*.34-12}q20 30 46 36h-60z`,'#14183a','opacity=".28"')).join('')+P('M260 212l40 -34 40 34z',c.roof)+P('M268 212l32 -22 32 22z',c.wall)+rep(2,s=>R(s?526:50,470,14,90,'#6b4636')+C(s?533:57,440,44,'#f7a8c0')+C(s?566:26,462,30,'#ef8bab')+C(s?502:88,466,28,'#fbc3d3')),
+ diet:c=>R(50,450,500,110,c.wall)+R(420,450,130,110,c.shade)+rep(4,i=>R(68+i*38,470,14,60,c.shade)+R(390+i*38,470,14,60,'#a59c9e'))+R(204,404,192,156,c.wall)+R(336,404,60,156,c.shade)+R(236,330,128,80,c.wall)+R(324,330,40,80,c.shade)+rep(5,i=>R(248+i*23,346,9,50,'#6b6470'))+[0,1,2,3,4].map(i=>R(246+i*11,318-i*17,108-i*22,18,c.wall)+R(318-i*3.6,318-i*17,36-i*7.4,18,c.shade)).join('')+P('M288 250l12 -26 12 26z',c.wall)+rep(6,i=>R(216+i*31,430,13,120,c.wall)+R(224+i*31,430,6,120,'#a59c9e'))+R(200,418,200,12,c.wall)+R(40,548,520,14,c.wall)+flag(96,396,c),
  temple:c=>R(150,430,300,130,c.shade)+cols(162,432,7,42,24,124,c)+P('M132 432l168 -74 168 74z',c.roof)+P('M172 424l128 -54 128 54z',c.wall)+R(132,426,336,12,c.wall)+R(120,540,360,10,c.wall)+R(104,550,392,12,c.shade),
  aqueduct:c=>[[330,100,6,96],[430,130,5,116]].map(([y,h,n,g],j)=>rep(n,i=>{const x=14+i*g,w=j?30:26;return R(x,y,w,h,c.wall)+R(x+w*.6,y,w*.4,h,c.shade)+(i<n-1?P(`M${x+w} ${y+52}q0 -52 ${(g-w)/2} -52t${(g-w)/2} 52v-62h${w-g}z`,c.wall):'')})+R(0,y-14,600,16,c.wall)+R(0,y-2,600,5,c.shade)).join(''),
- arena:c=>P('M50 352q250 -50 390 -10l0 60 110 30v128H50z',c.wall)+P('M440 342v218h110V432l-60 -18 -14 -34z',c.shade)+rep(3,j=>rep(j?11:9,i=>P(`M${68+i*(j?43:41)} ${422+j*56}v-24q0 -16 13 -16t13 16v24z`,'#7b1c2c'))).replace(/$/,'')+P('M50 432h500v8H50zM50 488h500v8H50z',c.shade)+R(40,548,520,14,c.wall),
+ arena:c=>P('M50 352q250 -50 390 -10l0 60 110 30v128H50z',c.wall)+P('M440 342v218h110V432l-60 -18 -14 -34z',c.shade)+rep(3,j=>rep(j?11:9,i=>P(`M${68+i*(j?43:41)} ${422+j*56}v-24q0 -16 13 -16t13 16v24z`,'#7b1c2c')))+P('M50 432h500v8H50zM50 488h500v8H50z',c.shade)+R(40,548,520,14,c.wall),
  pod:c=>P('M170 560q0 -150 130 -150t130 150z',c.roof,'opacity=".85"')+P('M200 548q0 -110 96 -116q-50 40 -56 116z','#fff','opacity=".5"')+R(276,490,50,70,c.wall)+R(306,490,20,70,c.shade)+R(150,548,300,14,c.wall)+R(420,440,6,120,c.wall)+P('M396 434q26 30 54 0z',c.wall),
  pods:c=>P('M20 560q0 -120 104 -120t104 120z',c.roof)+P('M372 560q0 -130 110 -130t110 130z',c.roof)+P('M470 432q122 0 122 128h-60q0 -90 -62 -128z','#14183a','opacity=".18"')+P('M150 560q0 -210 150 -210t150 210z',c.roof)+P('M330 352q120 20 120 208h-70q0 -130 -50 -208z','#14183a','opacity=".18"')+P('M176 548q0 -160 110 -172q-56 60 -60 172z','#fff','opacity=".45"')+rep(5,i=>R(212+i*36,500-[20,60,90,50,10][i],26,60+[20,60,90,50,10][i],c.wall)+R(228+i*36,500-[20,60,90,50,10][i],10,60+[20,60,90,50,10][i],c.shade))+R(10,548,580,14,c.wall),
  rocket:c=>MARK.pods(c)+P('M246 540V320q0 -110 54 -170q54 60 54 170v220z',c.wall)+P('M300 150q54 60 54 170v220h-34V300q0 -90 -20 -150z',c.shade)+P('M246 450l-46 70v40h46zM354 450l46 70v40h-46z',c.acc)+C(296,300,24,c.roof,'stroke="#14183a" stroke-width="5"')+P('M270 222q14 -44 30 -72q16 28 30 72z',c.acc)+R(262,538,76,22,'#14183a')
@@ -528,6 +564,7 @@ function pend(){ // a won election always owes the player a promise
  dlg.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{promise(b.dataset.k);dlg.close();save();paint()});
 }
 on=(ev,d)=>{
+ if(ev==='runoff'){toast('No majority yet. It goes to a runoff!');beep(620,.3)}
  if(ev==='ach')toast('Achievement: '+d[1]);
  if(ev==='lost'){toast('You lost to '+d.rival+'. Half your votes came back. Build up and run again.');beep(160,.4,'sawtooth')}
  if(ev==='won'){beep(784,.4);save();
@@ -556,7 +593,7 @@ function paint(){
  set($('buffs'),S.buffs.map(b=>`${b.n} x${b.m} for ${Math.ceil(b.t)}s`).join('   '));
  const g=$('gold');if(S.gold){g.style.left=S.gold.x+'%';g.style.top=S.gold.y+'%'}g.hidden=!S.gold;
  if(!!S.race!==raceOn){raceOn=!!S.race;$('race').hidden=!raceOn;if(raceOn)$('race').innerHTML='<b></b><div class="lane"><span>You</span><span></span></div><div class="bar"><i></i></div><div class="lane"><span></span><span></span></div><div class="bar them"><i></i></div>'}
- if(S.race){const r=S.race,q=$('race').children,n=rivalNow(r);set(q[0],`Election night: ${Math.ceil(r.dur-r.t)}s left. Click the box!`);set(q[1].children[1],fmt(r.you)+' of '+fmt(r.them));q[2].firstChild.style.width=Math.min(100,r.you/r.them*100)+'%';set(q[3].children[0],o.rival);set(q[3].children[1],fmt(n));q[4].firstChild.style.width=n/r.them*100+'%'}
+ if(S.race){const r=S.race,q=$('race').children,n=rivalNow(r);set(q[0],`${r.second?'Runoff':'Election night'}: ${Math.ceil(r.dur-r.t)}s left. Click the box!`);set(q[1].children[1],fmt(r.you)+' of '+fmt(r.them));q[2].firstChild.style.width=Math.min(100,r.you/r.them*100)+'%';set(q[3].children[0],o.rival);set(q[3].children[1],fmt(n));q[4].firstChild.style.width=n/r.them*100+'%'}
  for(const b of $('tabs').children){b.setAttribute('aria-selected',b.dataset.tab===tab);$(b.dataset.tab).hidden=b.dataset.tab!==tab}
  $('t-run').classList.toggle('dot',!!o&&!S.race&&(!!o.fork||S.votes>=officeCost(S.rung)));
  $('t-world').classList.toggle('dot',!o||PERKS.some(p=>pk(p[0])<p[4]&&S.lp>=perkCost(p)));
