@@ -42,7 +42,7 @@ When a release adds a field to the saved game, add it to `ADDED_FIELDS` in `test
 
 ## Ballot Box Clicker
 
-`public/ballot-box/index.html` is a separate game: a political clicker that runs from one file with no build step. It is served at `/ballot-box/index.html`, both in development and on the published site. It saves to `localStorage` under its own key, so it does not affect AD Simulator saves.
+This game now lives in the `ballot-box` folder of [zachzc3.github.io](https://github.com/zachzc3/zachzc3.github.io), at https://zachzc3.github.io/ballot-box/. Edit it there. The pages in `public/ballot-box/` only forward old links.
 
 ## Project Structure
 
