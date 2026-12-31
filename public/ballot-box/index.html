@@ -155,6 +155,11 @@ dialog .forks{margin-top:14px}
 #atlas button{position:absolute;transform:translate(-50%,-50%);background:white;color:#14183a;border-radius:12px;padding:4px;font-size:12px;font-weight:800}
 #atlas button:disabled{background:#c0cdef}
 #atlas button.current{background:#ffcb34}
+#staff .training{display:flex;gap:10px;justify-content:space-between;align-items:center;text-align:left;width:100%;padding:10px 12px;background:var(--tint,#edf1ff);border-radius:9px;margin-bottom:10px;font-size:14px;color:var(--ink)}
+.training small{display:block;font-size:13px;margin-top:3px}
+.training strong{white-space:nowrap}
+.training:enabled strong{padding:7px 10px;background:var(--ink);color:white;border-radius:7px}
+.training:enabled:hover{box-shadow:inset 0 0 0 2px var(--ink)}
 </style>
 </head>
 <body>
@@ -198,7 +203,7 @@ dialog .forks{margin-top:14px}
  <div id="brief"><button id="hq"></button><button id="target"><strong id="office"></strong><span id="opponent"></span><span class="bar"><i id="meter"></i></span><b id="filing"></b></button><div id="mission"></div></div>
         <div class="head"><h2>Your pitch</h2></div><div id="ups"></div>
         <div class="head"><h2>Campaign staff</h2><div class="seg" id="amt"></div></div>
-        <p class="mute">Staff collect votes on their own. Each type doubles at 10, 25, 50, 100 and every 100 after.</p>
+        <p class="mute">Hire 3, 12 and 30 of a type to unlock upgrades. Each upgrade doubles that team’s output. Free bonuses also double output at 10, 25, 50, 100 and every 100 after.</p>
         <div id="staff"></div>
       </section>
       <section id="run" hidden></section>
@@ -365,7 +370,22 @@ function result(won,r,o){
  S.duty=0;S.donor=false;
  if(S.rung>=2)S.cash+=100;
 }
-const fresh=()=>({...careers(),candidate:'Rookie',face:0,medals:0,ver:1,votes:0,term:0,life:0,clicks:0,staff:STAFF.map(()=>0),up:{hand:0,speech:0,gotv:0},world:'usa',rung:0,path:{},prom:{},pending:null,scan:[],cut:0,cleared:0,teflon:0,race:null,buffs:[],gold:null,goldIn:45,newsIn:70,story:null,lp:0,lpAll:0,perk:{},done:0,fin:{},wins:0,losses:0,golds:0,news:0,ach:{},auto:0,time:0,last:Date.now(),amt:1,sound:false});
+const training=[
+ ['Lunch table pitch','Group chat captain','Schoolwide network'],
+ ['Glossy ink','QR codes','Every hallway covered'],
+ ['Secret recipe','Double ovens','Bakery franchise'],
+ ['Walking routes','Block captains','Neighborhood network'],
+ ['Weatherproof stakes','Reflective lettering','Citywide rollout'],
+ ['Call scripts','Headsets','Regional call centers'],
+ ['Tour schedule','Rolling stage','National fleet'],
+ ['Test screenings','Prime time slots','National broadcast'],
+ ['Opening act','Sold-out tour','Worldwide simulcast'],
+ ['Precision optics','Live polling feed','Orbital network'],
+ ['Sharper projection','Interactive speeches','One in every home'],
+ ['Timeline maps','Paradox insurance','Every era covered']
+];
+const thresholds=[3,12,30], tuition=[5,50,450];
+const fresh=()=>({...careers(),candidate:'Rookie',face:0,medals:0,ver:1,votes:0,term:0,life:0,clicks:0,staff:STAFF.map(()=>0),training:STAFF.map(()=>0),up:{hand:0,speech:0,gotv:0},world:'usa',rung:0,path:{},prom:{},pending:null,scan:[],cut:0,cleared:0,teflon:0,race:null,buffs:[],gold:null,goldIn:45,newsIn:70,story:null,lp:0,lpAll:0,perk:{},done:0,fin:{},wins:0,losses:0,golds:0,news:0,ach:{},auto:0,time:0,last:Date.now(),amt:1,sound:false});
 let S=fresh();
 const W=()=>WORLDS[S.world],pr=k=>S.prom[k]||0,pk=k=>S.perk[k]||0;
 let on=()=>{}; // page hook: on(event, data)
@@ -385,11 +405,21 @@ const buff=k=>S.buffs.reduce((a,b)=>b.k===k||b.k==='all'?a*b.m:a,1);
 const allMult=()=>1.3**S.rung*(1+.05*S.lpAll)*(1+.02*Object.keys(S.ach).length);
 const mile=n=>2**([10,25,50,...(W().miles||[])].filter(x=>n>=x).length+Math.floor(n/100));
 let M={};
+function teamRate(i){
+ const count=S.staff[i];
+ return count*STAFF[i][3]*mile(count)*2**S.training[i];
+}
+function trainingCost(i){return STAFF[i][2]*tuition[S.training[i]]}
+function train(i){
+ const tier=S.training[i],cost=trainingCost(i);
+ if(tier>=thresholds.length||S.staff[i]<thresholds[tier]||S.votes<cost)return false;
+ S.votes-=cost;S.training[i]++;calc();return true;
+}
 function calc(){ // cached multipliers, refreshed whenever state changes
  const a=allMult()*(1+(S.trust-50)/250);
  M.staff=a*(S.style===2?1.4:S.style===4?.85:1)*1.25**S.up.gotv*1.4**pr('parks')*1.5**pk('machine')*pathMult('staff',1.5)*(W().staff||1);
  M.click=a*(S.style===1?1.5:S.style===3?.9:1)*2**S.up.hand*2**pr('pizza')*2**pk('name')*pathMult('click',2)*(W().click||1)*1.25**S.scan.filter(x=>x.h>=3).length;
- M.base=STAFF.reduce((t,x,i)=>t+S.staff[i]*x[3]*mile(S.staff[i]),0)*M.staff;
+ M.base=STAFF.reduce((t,x,i)=>t+teamRate(i),0)*M.staff;
  M.crit=(S.style===4?.10:.03)+(W().crit||0)+.04*pr('swing');
  M.auto=2*pr('nap')+2*pk('mgr');
 }
@@ -474,7 +504,7 @@ const canEnter=k=>S.done>=WORLDS[k].need;
 function newCareer(k){
  if(!canEnter(k)||S.race||S.pending)return false;
  const l=lpFor(),f=fresh();S.lp+=l;S.lpAll+=l;
- for(const x of['votes','term','staff','up','rung','path','prom','pending','scan','cut','race','buffs','gold','goldIn','newsIn','story','auto'])S[x]=f[x];
+ for(const x of['votes','term','staff','training','up','rung','path','prom','pending','scan','cut','race','buffs','gold','goldIn','newsIn','story','auto'])S[x]=f[x];
  Object.assign(S,careers(),{began:S.time});S.world=k;for(let i=0;i<2*pk('donors');i++)S.staff[i]=10;
  calc();return true;
 }
@@ -514,6 +544,9 @@ function restore(o){ // merge a save over defaults; reject anything malformed
   if(typeof d==='number'){if(Number.isFinite(v)&&v>=0)n[k]=v}
   else if(typeof d==='boolean')n[k]=!!v;
   else if(typeof d==='string'){if(typeof v==='string')n[k]=v}
+  else if(k==='training'&&Array.isArray(v)){
+   n.training=f.training.map((_,i)=>Number.isInteger(v[i])&&v[i]>=0&&v[i]<=thresholds.length&&(!v[i]||n.staff[i]>=thresholds[v[i]-1])?v[i]:0)
+  }
   else if(k==='staff'){if(Array.isArray(v))n.staff=f.staff.map((_,i)=>Math.max(0,Math.floor(+v[i]||0)))}
   else if(['up','prom','perk','fin','ach','path'].includes(k)){if(v&&typeof v==='object'){n[k]={...d};for(const j in v)if(Number.isFinite(v[j])&&v[j]>=0)n[k][j]=v[j]}}}
  if(Array.isArray(o.pending)){const p=o.pending.filter(k=>typeof k==='string'&&Object.hasOwn(PROMISES,k));if(p.length)n.pending=p}
@@ -597,10 +630,14 @@ $('gold').onclick=()=>{const t=catchGold();if(t){toast(t);beep(1040,.25)}paint()
 
 /* Campaign tab: rows are built once and updated in place, so a click never lands on a replaced button */
 $('ups').innerHTML=UPS.map((u,i)=>`<button class="row" id="u${i}"><span class="n"></span><span><h3>${u[1]}</h3><span class="mute">${u[2]}</span></span><span class="pay"></span></button>`).join('');
-$('staff').innerHTML=STAFF.map((s,i)=>`<button class="row" id="s${i}"><span class="n"></span><span><h3>${s[0]}</h3><span class="mute"></span></span><span class="pay"></span></button>`).join('');
+$('staff').innerHTML=STAFF.map((s,i)=>`<button class="row" id="s${i}"><span class="n"></span><span><h3>${s[0]}</h3><span class="mute"></span></span><span class="pay"></span></button>
+<button class="training" id="train${i}" hidden><span><b></b><small></small></span><strong></strong></button>`).join('');
 $('amt').innerHTML=[1,10,0].map(n=>`<button data-n="${n}">${n?'x'+n:'Max'}</button>`).join('');
 UPS.forEach((u,i)=>$('u'+i).onclick=()=>{if(buyUp(u))beep(520,.09);paint()});
 STAFF.forEach((s,i)=>$('s'+i).onclick=()=>{if(buyStaff(i,S.amt))beep(440,.09);paint()});
+STAFF.forEach((s,i)=>$('train'+i).onclick=()=>{
+ if(train(i)){beep(780,.12);toast(s[0]+' upgraded · ×'+2**S.training[i]);save();paint()}
+});
 $('amt').onclick=e=>{const b=e.target.closest('button');if(b){S.amt=+b.dataset.n;paint()}};
 function paintCamp(){
  UPS.forEach((u,i)=>{const el=$('u'+i),mx=S.up[u[0]]>=u[5],c=upCost(u);set(el.children[0],String(S.up[u[0]]));set(el.children[2],mx?'Max':fmt(c));el.classList.toggle('can',!mx&&S.votes>=c)});
@@ -609,7 +646,16 @@ function paintCamp(){
   const el=$('s'+i),own=S.staff[i],n=S.amt||Math.max(1,staffMax(i)),c=staffCost(i,n);
   el.hidden=!shown;shown=shown&&(own>0||S.term>=s[2]*.6);
   set(el.children[0],String(own));set(el.children[2],(n>1?n+' for ':'')+fmt(c));el.classList.toggle('can',S.votes>=c);
-  set(el.querySelector('.mute'),own?fmt(own*s[3]*mile(own)*M.staff)+' votes per second':s[1]);
+  const rate=teamRate(i)*M.staff*buff('staff'),tier=S.training[i],button=$('train'+i);
+  const display=x=>x<1?x.toFixed(2):fmt(x);
+  set(el.querySelector('.mute'),own?display(rate)+' votes/sec'+(tier?' · ×'+2**tier+' trained':''):s[1]);
+  button.hidden=el.hidden||!own;
+  if(button.hidden)return;
+  const full=tier===thresholds.length,need=thresholds[tier]-own,cost=trainingCost(i);
+  button.disabled=full||need>0||S.votes<cost;
+  set(button.querySelector('b'),full?'★ Fully upgraded':training[i][tier]);
+  set(button.querySelector('small'),full?'All three upgrades earned':(need>0?'Hire '+need+' more to unlock':'Upgrade')+' · '+display(rate)+' → '+display(rate*2)+'/sec');
+  set(button.lastElementChild,full?'×8':fmt(cost)+' votes');
  });
  for(const b of $('amt').children)b.setAttribute('aria-pressed',+b.dataset.n===S.amt);
 }
@@ -670,7 +716,7 @@ $('world').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.p){if(buyPerk(PERKS[b.dataset.p]))beep(660,.12);return paint()}
  const k=b.dataset.w,l=lpFor();
- ask(`Start over in ${WORLDS[k].name}?`,`Your votes, staff, pitch upgrades and offices reset. ${l?`You bank ${l} legacy points.`:'You have not won enough offices to earn legacy points yet.'} Perks and records stay.`,'Start new career',()=>{if(newCareer(k)){go('camp');toast('Welcome to '+WORLDS[k].name);save();paint()}});
+ ask(`Start over in ${WORLDS[k].name}?`,`Your votes, staff, staff upgrades, pitch upgrades and offices reset. ${l?`You bank ${l} legacy points.`:'You have not won enough offices to earn legacy points yet.'} Perks and records stay.`,'Start new career',()=>{if(newCareer(k)){go('camp');toast('Welcome to '+WORLDS[k].name);save();paint()}});
 };
 
 /* Records tab */
