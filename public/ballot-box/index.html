@@ -156,6 +156,7 @@ dialog .forks{margin-top:14px}
 #atlas button:disabled{background:#c0cdef}
 #atlas button.current{background:#ffcb34}
 #staff .training{display:flex;gap:10px;justify-content:space-between;align-items:center;text-align:left;width:100%;padding:10px 12px;background:var(--tint,#edf1ff);border-radius:9px;margin-bottom:10px;font-size:14px;color:var(--ink)}
+.training progress{display:block;width:100%;height:7px;margin:6px 0;accent-color:var(--hud)}
 .training small{display:block;font-size:13px;margin-top:3px}
 .training strong{white-space:nowrap}
 .training:enabled strong{padding:7px 10px;background:var(--ink);color:white;border-radius:7px}
@@ -203,7 +204,7 @@ dialog .forks{margin-top:14px}
  <div id="brief"><button id="hq"></button><button id="target"><strong id="office"></strong><span id="opponent"></span><span class="bar"><i id="meter"></i></span><b id="filing"></b></button><div id="mission"></div></div>
         <div class="head"><h2>Your pitch</h2></div><div id="ups"></div>
         <div class="head"><h2>Campaign staff</h2><div class="seg" id="amt"></div></div>
-        <p class="mute">Hire 3, 12 and 30 of a type to unlock upgrades. Each upgrade doubles that team’s output. Free bonuses also double output at 10, 25, 50, 100 and every 100 after.</p>
+        <p class="mute">Buy ×2 upgrades at 25, 50, 100 and every 100 hires after that. Free doubles still apply at 10, 25, 50 and every 100.</p>
         <div id="staff"></div>
       </section>
       <section id="run" hidden></section>
@@ -384,7 +385,13 @@ const training=[
  ['Sharper projection','Interactive speeches','One in every home'],
  ['Timeline maps','Paradox insurance','Every era covered']
 ];
-const thresholds=[3,12,30], tuition=[5,50,450];
+const trainingGoal=tier=>tier===0?25:tier===1?50:(tier-1)*100;
+const ranks=['District','City','County','State','National','Global','Planetary','Interstellar'];
+function trainingName(i,tier){
+ if(tier<3)return training[i][tier];
+ const rank=ranks[tier-3]||'Galactic '+(tier-10);
+ return rank+' expansion · '+STAFF[i][0];
+}
 const fresh=()=>({...careers(),candidate:'Rookie',face:0,medals:0,ver:1,votes:0,term:0,life:0,clicks:0,staff:STAFF.map(()=>0),training:STAFF.map(()=>0),up:{hand:0,speech:0,gotv:0},world:'usa',rung:0,path:{},prom:{},pending:null,scan:[],cut:0,cleared:0,teflon:0,race:null,buffs:[],gold:null,goldIn:45,newsIn:70,story:null,lp:0,lpAll:0,perk:{},done:0,fin:{},wins:0,losses:0,golds:0,news:0,ach:{},auto:0,time:0,last:Date.now(),amt:1,sound:false});
 let S=fresh();
 const W=()=>WORLDS[S.world],pr=k=>S.prom[k]||0,pk=k=>S.perk[k]||0;
@@ -407,12 +414,14 @@ const mile=n=>2**([10,25,50,...(W().miles||[])].filter(x=>n>=x).length+Math.floo
 let M={};
 function teamRate(i){
  const count=S.staff[i];
- return count*STAFF[i][3]*mile(count)*2**S.training[i];
+ const allies=S.staff.filter((n,j)=>j!==i&&n>=100).length;
+ return count*STAFF[i][3]*mile(count)*2**S.training[i]*(1+.05*allies);
 }
-function trainingCost(i){return STAFF[i][2]*tuition[S.training[i]]}
+// Fixed price proportional to the next few hires at the unlock point.
+function trainingCost(i){return Math.ceil(3*STAFF[i][2]*G**trainingGoal(S.training[i]))}
 function train(i){
  const tier=S.training[i],cost=trainingCost(i);
- if(tier>=thresholds.length||S.staff[i]<thresholds[tier]||S.votes<cost)return false;
+ if(!Number.isFinite(cost)||S.staff[i]<trainingGoal(tier)||S.votes<cost)return false;
  S.votes-=cost;S.training[i]++;calc();return true;
 }
 function calc(){ // cached multipliers, refreshed whenever state changes
@@ -434,7 +443,7 @@ function click(manual=true){
 const upCost=(u)=>u[3]*u[4]**S.up[u[0]];
 function buyUp(u){const c=upCost(u);if(S.votes<c||S.up[u[0]]>=u[5])return false;S.votes-=c;S.up[u[0]]++;calc();return true}
 const G=1.15;
-function staffCost(i,n){return STAFF[i][2]*.88**pr('holes')*G**S.staff[i]*(G**n-1)/(G-1)}
+function staffCost(i,n){return STAFF[i][2]*(i>0&&S.staff[i-1]>=25?.75:1)*.88**pr('holes')*G**S.staff[i]*(G**n-1)/(G-1)}
 function staffMax(i){return Math.max(0,Math.floor(Math.log(S.votes*(G-1)/staffCost(i,1)+1)/Math.log(G)+1e-9))}
 function buyStaff(i,n){n=n||Math.max(1,staffMax(i));const c=staffCost(i,n);if(S.votes<c)return false;S.votes-=c;S.staff[i]+=n;calc();return true}
 const officeCost=k=>OFFICE_COST[k]*W().mult*(S.style===2?1.2:1);
@@ -545,7 +554,7 @@ function restore(o){ // merge a save over defaults; reject anything malformed
   else if(typeof d==='boolean')n[k]=!!v;
   else if(typeof d==='string'){if(typeof v==='string')n[k]=v}
   else if(k==='training'&&Array.isArray(v)){
-   n.training=f.training.map((_,i)=>Number.isInteger(v[i])&&v[i]>=0&&v[i]<=thresholds.length&&(!v[i]||n.staff[i]>=thresholds[v[i]-1])?v[i]:0)
+   n.training=f.training.map((_,i)=>Number.isInteger(v[i])&&v[i]>=0&&(!v[i]||n.staff[i]>=([3,12,30][v[i]-1]??trainingGoal(v[i]-1)))?v[i]:0)
   }
   else if(k==='staff'){if(Array.isArray(v))n.staff=f.staff.map((_,i)=>Math.max(0,Math.floor(+v[i]||0)))}
   else if(['up','prom','perk','fin','ach','path'].includes(k)){if(v&&typeof v==='object'){n[k]={...d};for(const j in v)if(Number.isFinite(v[j])&&v[j]>=0)n[k][j]=v[j]}}}
@@ -631,7 +640,7 @@ $('gold').onclick=()=>{const t=catchGold();if(t){toast(t);beep(1040,.25)}paint()
 /* Campaign tab: rows are built once and updated in place, so a click never lands on a replaced button */
 $('ups').innerHTML=UPS.map((u,i)=>`<button class="row" id="u${i}"><span class="n"></span><span><h3>${u[1]}</h3><span class="mute">${u[2]}</span></span><span class="pay"></span></button>`).join('');
 $('staff').innerHTML=STAFF.map((s,i)=>`<button class="row" id="s${i}"><span class="n"></span><span><h3>${s[0]}</h3><span class="mute"></span></span><span class="pay"></span></button>
-<button class="training" id="train${i}" hidden><span><b></b><small></small></span><strong></strong></button>`).join('');
+<button class="training" id="train${i}" hidden><span><b></b><small></small><progress max="1"></progress><small></small></span><strong></strong></button>`).join('');
 $('amt').innerHTML=[1,10,0].map(n=>`<button data-n="${n}">${n?'x'+n:'Max'}</button>`).join('');
 UPS.forEach((u,i)=>$('u'+i).onclick=()=>{if(buyUp(u))beep(520,.09);paint()});
 STAFF.forEach((s,i)=>$('s'+i).onclick=()=>{if(buyStaff(i,S.amt))beep(440,.09);paint()});
@@ -651,11 +660,15 @@ function paintCamp(){
   set(el.querySelector('.mute'),own?display(rate)+' votes/sec'+(tier?' · ×'+2**tier+' trained':''):s[1]);
   button.hidden=el.hidden||!own;
   if(button.hidden)return;
-  const full=tier===thresholds.length,need=thresholds[tier]-own,cost=trainingCost(i);
-  button.disabled=full||need>0||S.votes<cost;
-  set(button.querySelector('b'),full?'★ Fully upgraded':training[i][tier]);
-  set(button.querySelector('small'),full?'All three upgrades earned':(need>0?'Hire '+need+' more to unlock':'Upgrade')+' · '+display(rate)+' → '+display(rate*2)+'/sec');
-  set(button.lastElementChild,full?'×8':fmt(cost)+' votes');
+  const goal=trainingGoal(tier),cost=trainingCost(i);
+  button.disabled=own<goal||S.votes<cost||!Number.isFinite(cost);
+  set(button.querySelector('b'),trainingName(i,tier));
+  const [effect,bonus]=button.querySelectorAll('small');
+  set(effect,(own<goal?own+' / '+goal+' hires':'Upgrade ×2')+' · '+display(rate)+' → '+display(rate*2)+'/sec');
+  button.querySelector('progress').value=Math.min(1,own/goal);
+  const discount=i+1<STAFF.length?'25% off '+STAFF[i+1][0]:'';
+  set(bonus,[discount&&(own>=25?'✓ ':'At 25 · ')+discount,(own>=100?'✓ ':'At 100 · ')+'Other teams +5%'].filter(Boolean).join(' · '));
+  set(button.lastElementChild,fmt(cost)+' votes');
  });
  for(const b of $('amt').children)b.setAttribute('aria-pressed',+b.dataset.n===S.amt);
 }
