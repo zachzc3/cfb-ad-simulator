@@ -5,6 +5,7 @@ import {
   getConferenceDirectory,
 } from '../engine/league';
 import { computeTeamRating, formatCurrency } from '../engine/state';
+import { PlayerOfYearCard } from './PlayerOfYearCard';
 import type { GameState } from '../types/game';
 
 export function ConferenceView({ state }: { state: GameState }) {
@@ -165,6 +166,8 @@ export function ConferenceView({ state }: { state: GameState }) {
           </table>
         </div>
       </div>
+
+      <PlayerOfYearCard state={state} />
 
       <div className="card table-card">
         <div className="card-title" style={{ padding: '16px 16px 0' }}>

@@ -3,6 +3,7 @@ import { createDonors } from './boosters';
 import { contractBuyout, generateCandidates } from './coaches';
 import { createLeague, playLeagueWeek } from './league';
 import { reviewLegacy } from './legacy';
+import { createNationalStars, playStarWeek } from './nationalStars';
 import { createRoster } from './recruiting';
 import { SAVE_VERSION, isPendingDecision } from './state';
 
@@ -31,9 +32,21 @@ export function saveGame(state: GameState, slot: SlotId): boolean {
 
 /** Fills in fields added since a save was written, so older careers keep working. */
 export function upgradeSave(saved: GameState): GameState {
-  return addRoster(
-    addLegacy(addFollowUps(addDonors(addCoachMarket(addLeague(addDeadlines(saved))))))
+  return addNationalStars(
+    addRoster(addLegacy(addFollowUps(addDonors(addCoachMarket(addLeague(addDeadlines(saved)))))))
   );
+}
+
+/** Creates the other schools' stars, with numbers for the games already played this season. */
+function addNationalStars(saved: GameState): GameState {
+  if (saved.nationalStars) return saved;
+  const nationalStars = saved.schedule
+    .filter((game) => game.played)
+    .reduce(
+      (stars, game) => playStarWeek(stars, saved.schedule, game.week).stars,
+      createNationalStars(saved.school)
+    );
+  return { ...saved, nationalStars };
 }
 
 /** Starts older careers with a typical roster, which leaves their team rating as it was. */

@@ -21,7 +21,7 @@ const POSITIONS = [
 export const IMPACT_LABELS = ['', 'Solid starter', 'Key starter', 'Star', 'Elite'];
 export const CLASS_YEARS = ['', 'Freshman', 'Sophomore', 'Junior', 'Senior'];
 const MAX_IMPACT = 4;
-const SENIOR = 4;
+export const SENIOR = 4;
 
 /** Percent chance that a key player tests the portal. The best get the most calls. */
 const PORTAL_CHANCE = [0, 0, 35, 45, 55];
@@ -53,7 +53,7 @@ function classRank(school: School, quality: number, luck = 0): number {
   return 1 + rivalRatings(school).filter((r) => r + (Math.random() * 2 - 1) * luck > strength).length;
 }
 
-function createStar(impact: number, year: number, taken: Set<string>): StarPlayer {
+export function createStar(impact: number, year: number, taken: Set<string>): StarPlayer {
   const name = randomName(taken);
   return { id: name.toLowerCase().replace(' ', '-'), name, position: pick(POSITIONS), year, impact };
 }

@@ -27,6 +27,14 @@ import {
 import { createJobOffer, findSmallerPrograms } from './jobs';
 import { GOAL_REWARD, closeSeasonLegacy } from './legacy';
 import { conferenceTeams, createLeague, playLeagueWeek } from './league';
+import {
+  createNationalStars,
+  pickPlayerOfYear,
+  playStarPostseason,
+  playStarWeek,
+  playerOfYearRace,
+  turnOverNationalStars,
+} from './nationalStars';
 import { playPostseasonWeek, startPostseason } from './postseason';
 import { recapSeasonGame } from './recap';
 import { AWARD_LABELS, awardEffects, describeAwards, pickAwards, playStats, recordStats } from './stats';
@@ -38,6 +46,7 @@ import type {
   DecisionEffect,
   GameState,
   InboxMessage,
+  NationalStar,
   ScheduledGame,
   School,
   SeasonPhase,
@@ -241,6 +250,7 @@ interface PriorCareer {
   log: string[];
   seenEventIds: string[];
   legacy: GameState['legacy'];
+  nationalStars: NationalStar[];
 }
 
 export function createInitialGameState(schoolId?: string, prior?: PriorCareer): GameState {
@@ -264,6 +274,9 @@ export function createInitialGameState(schoolId?: string, prior?: PriorCareer): 
     candidates: generateCandidates(school),
     schedule,
     league: createLeague(schedule),
+    nationalStars: prior
+      ? turnOverNationalStars(prior.nationalStars, school)
+      : createNationalStars(school),
     history: prior?.history ?? [],
     inbox,
     seenEventIds,
@@ -659,12 +672,17 @@ function fadeGoodwill(confidence: number): number {
 
 /** Starts at another school the year after the latest season, with the career so far. */
 function startAt(schoolId: string, state: GameState, history: SeasonSummary[]): GameState {
+  // The best player at the old school becomes one more star to face
+  const { name, conference, roster } = state.school;
+  const best = [...(roster?.stars ?? [])].sort((a, b) => b.impact - a.impact)[0];
+  const old = best ? [{ ...best, school: name, conference: conference.shortName }] : [];
   return createInitialGameState(schoolId, {
     year: history[0].year + 1,
     history,
     log: state.log,
     seenEventIds: state.seenEventIds,
     legacy: state.legacy,
+    nationalStars: [...state.nationalStars, ...old],
   });
 }
 
@@ -693,6 +711,7 @@ export function advanceWeek(state: GameState): GameState {
   let nextCandidates = state.candidates;
   let nextDonors = state.donors;
   let nextPostseason = postseasonStep?.postseason ?? state.postseason;
+  let nextStars = state.nationalStars;
   let nextBoardStatus = state.boardStatus;
   let fired: GameState['fired'];
   let nextSchedule = [...state.schedule];
@@ -702,6 +721,11 @@ export function advanceWeek(state: GameState): GameState {
       `${state.clock.year} ${formatPhase(state.clock.phase)}, Wk ${state.clock.week}: Missed the deadline on "${msg.subject}".`
   );
   if (postseasonStep?.stats) recordStats(nextSchool, postseasonStep.stats);
+  if (postseasonStep && state.postseason) {
+    const played = playStarPostseason(nextStars, state.postseason, postseasonStep.postseason);
+    nextStars = played.stars;
+    nextPostseason = played.postseason;
+  }
   if (postseasonStep) {
     newLogs.push(...postseasonStep.logs.map((entry) => `${state.clock.year} Postseason: ${entry}`));
   }
@@ -797,6 +821,9 @@ export function advanceWeek(state: GameState): GameState {
 
   if (state.clock.phase === 'regular-season') {
     nextLeague = playLeagueWeek(state.league, nextSchedule, state.clock.week);
+    const played = playStarWeek(nextStars, nextSchedule, state.clock.week);
+    nextStars = played.stars;
+    nextSchedule = played.schedule;
   }
 
   if (state.clock.phase === 'regular-season' && nextClock.phase === 'postseason') {
@@ -847,6 +874,14 @@ export function advanceWeek(state: GameState): GameState {
     nextSchool.prestige = clamp(nextSchool.prestige + Math.sign(diff) * Math.min(3, Math.abs(diff)), 20, 99);
 
     const rivalryGame = nextSchedule.find((game) => game.isRivalry && game.played);
+    const race = playerOfYearRace({
+      school: nextSchool,
+      league: nextLeague,
+      schedule: nextSchedule,
+      postseason: nextPostseason,
+      nationalStars: nextStars,
+    });
+    const playerOfYear = pickPlayerOfYear(race);
     const summary: SeasonSummary = {
       year: state.clock.year,
       schoolName: nextSchool.name,
@@ -859,7 +894,8 @@ export function advanceWeek(state: GameState): GameState {
       coachName: nextSchool.headCoach.name,
       netCashChange: netCash,
       postseasonResult: nextPostseason?.result,
-      awards: pickAwards(nextSchool, wins),
+      awards: pickAwards(nextSchool, playerOfYear),
+      playerOfYear,
       beatRival: rivalryGame?.result === 'W',
       rivalScore: rivalryGame && [rivalryGame.teamScore!, rivalryGame.opponentScore!],
     };
@@ -901,6 +937,13 @@ export function advanceWeek(state: GameState): GameState {
       for (const { kind, name } of honors) {
         newLogs.push(`${state.clock.year} Awards: ${name} named ${AWARD_LABELS[kind]}.`);
       }
+    }
+
+    if (playerOfYear && playerOfYear.school !== nextSchool.name) {
+      const { name, position, school, line } = playerOfYear;
+      highlights.push(
+        `National Player of the Year: ${name}, ${position.toLowerCase()}, ${school} (${line}).`
+      );
     }
 
     if (earned.milestones.length > 0) {
@@ -1095,13 +1138,18 @@ export function advanceWeek(state: GameState): GameState {
       }
     }
     const roster = nextHistory[0] && turnOverRoster(nextSchool, nextHistory[0]);
+    nextStars = turnOverNationalStars(nextStars, nextSchool, roster?.left);
     if (roster) {
       const { signing, graduated, left, joined, emerged } = roster;
       const names = (players: Array<{ name: string }>) => players.map(({ name }) => name).join(', ');
+      const withNewSchool = ({ id, name }: { id: string; name: string }) => {
+        const home = nextStars.find((star) => star.id === id && star.name === name);
+        return home ? `${name} (to ${home.school})` : name;
+      };
       const news = [
         `We signed the No. ${signing.rank} class out of ${PROGRAM_COUNT}. It will matter most in two to three years.`,
         graduated.length > 0 && `Graduated: ${names(graduated)}.`,
-        left.length > 0 && `Transferred out: ${names(left)}.`,
+        left.length > 0 && `Transferred out: ${left.map(withNewSchool).join(', ')}.`,
         joined.length > 0 && `Transferred in: ${names(joined)}.`,
         emerged.length > 0 && `New key players: ${names(emerged)}.`,
       ];
@@ -1192,6 +1240,7 @@ export function advanceWeek(state: GameState): GameState {
     ),
     schedule: nextSchedule,
     league: nextLeague,
+    nationalStars: nextStars,
     postseason: nextPostseason,
     history: nextHistory,
     inbox: closeMootDecisions(nextInbox, nextSchool.headCoach.name),

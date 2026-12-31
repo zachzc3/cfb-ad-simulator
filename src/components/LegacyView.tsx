@@ -207,7 +207,7 @@ export function LegacyView({ state, onChooseGoal }: LegacyViewProps) {
             <span>Award Winners</span>
           </div>
           <ul className="player-list">
-            {awardYears.map(({ year, schoolName, awards = [] }) => (
+            {awardYears.map(({ year, schoolName, awards = [], playerOfYear }) => (
               <li key={year} className="award-year">
                 <div className="trophy-name">
                   {year} {schoolName}
@@ -219,6 +219,13 @@ export function LegacyView({ state, onChooseGoal }: LegacyViewProps) {
                       <span className="kpi-hint">({line})</span>
                     </li>
                   ))}
+                  {playerOfYear && playerOfYear.school !== schoolName && (
+                    <li>
+                      <strong>{AWARD_LABELS['player-of-year']}:</strong> {playerOfYear.name},{' '}
+                      {playerOfYear.position.toLowerCase()}, {playerOfYear.school}{' '}
+                      <span className="kpi-hint">({playerOfYear.line})</span>
+                    </li>
+                  )}
                 </ul>
               </li>
             ))}

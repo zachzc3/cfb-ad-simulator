@@ -1,4 +1,11 @@
-import type { Award, DecisionEffect, PlayerStats, School, StarPlayer } from '../types/game';
+import type {
+  Award,
+  DecisionEffect,
+  PlayerOfYear,
+  PlayerStats,
+  School,
+  StarPlayer,
+} from '../types/game';
 
 const randomInt = (min: number, max: number) => min + Math.floor(Math.random() * (max - min + 1));
 /** How many of this many tries work out. */
@@ -14,10 +21,9 @@ export type GameStats = Record<string, PlayerStats>;
  * outscores the team.
  */
 export function playStats(stars: StarPlayer[], points: number): GameStats {
-  const at = (...positions: string[]) =>
-    stars
-      .filter(({ position }) => positions.includes(position))
-      .sort((a, b) => b.impact - a.impact);
+  const best = stars.length > 1 ? [...stars].sort((a, b) => b.impact - a.impact) : stars;
+  const at = (first: string, second = first) =>
+    best.filter(({ position }) => position === first || position === second);
   const game: GameStats = {};
 
   const passers = at('Quarterback');
@@ -75,17 +81,21 @@ export function playStats(stars: StarPlayer[], points: number): GameStats {
   return game;
 }
 
+/** A player with one more game in the season totals. */
+export function addGame<T extends StarPlayer>(star: T, stats: PlayerStats): T {
+  const total: PlayerStats = { ...star.stats, games: (star.stats?.games ?? 0) + 1 };
+  for (const [key, amount] of Object.entries(stats) as Array<[keyof PlayerStats, number]>) {
+    total[key] = (total[key] ?? 0) + amount;
+  }
+  return { ...star, stats: total };
+}
+
 /** Adds a game to the season totals. Mutates the school. */
 export function recordStats(school: School, game: GameStats): void {
   if (!school.roster) return;
   school.roster.stars = school.roster.stars.map((star) => {
     const stats = game[star.id];
-    if (!stats) return star;
-    const total: PlayerStats = { ...star.stats, games: (star.stats?.games ?? 0) + 1 };
-    for (const [key, amount] of Object.entries(stats) as Array<[keyof PlayerStats, number]>) {
-      total[key] = (total[key] ?? 0) + amount;
-    }
-    return { ...star, stats: total };
+    return stats ? addGame(star, stats) : star;
   });
 }
 
@@ -186,20 +196,28 @@ export const AWARD_LABELS: Record<Award['kind'], string> = {
 
 /** Fewer games than this isn't a season. */
 const MIN_GAMES = 6;
-/** The national award goes to a player on a winning team. */
-const PLAYER_OF_YEAR_WINS = 10;
 
-/** Hands out the year's awards from the season totals, biggest first. */
-export function pickAwards(school: School, wins: number): Award[] {
+/**
+ * How good a season is so far, so that positions compare: 0 at the all-conference bar, 1 at the
+ * All-American bar and 2 at the level of the country's best.
+ */
+export function awardLevel(position: string, stats: PlayerStats): number | undefined {
+  const bars = AWARD_BARS[position];
+  if (!bars || !stats.games) return undefined;
+  const perGame = production(position, stats) / stats.games;
+  const [conference, american, best] = bars;
+  return perGame < american
+    ? (perGame - conference) / (american - conference)
+    : 1 + (perGame - american) / (best - american);
+}
+
+/** Hands out the year's awards to our players, biggest first. */
+export function pickAwards(school: School, playerOfYear?: PlayerOfYear): Award[] {
   const candidates = (school.roster?.stars ?? []).flatMap((star) => {
-    const games = star.stats?.games ?? 0;
-    const bars = AWARD_BARS[star.position];
-    if (!star.stats || !bars || games < MIN_GAMES) return [];
-    const perGame = production(star.position, star.stats) / games;
-    // Zero at the all-conference bar and one at the All-American bar, so positions compare
-    const level = (perGame - bars[0]) / (bars[1] - bars[0]);
-    const line = describeStats(star.position, star.stats);
-    return [{ star, level, best: perGame >= bars[2], line }];
+    if (!star.stats || (star.stats.games ?? 0) < MIN_GAMES) return [];
+    const level = awardLevel(star.position, star.stats);
+    if (level === undefined) return [];
+    return [{ star, level, line: describeStats(star.position, star.stats) }];
   });
   if (candidates.length === 0) return [];
   candidates.sort((a, b) => b.level - a.level);
@@ -210,12 +228,17 @@ export function pickAwards(school: School, wins: number): Award[] {
     position: star.position,
     line,
   });
-  const winner = wins >= PLAYER_OF_YEAR_WINS ? candidates.find(({ best }) => best) : undefined;
+  const winner =
+    playerOfYear?.school === school.name
+      ? candidates.find(({ star }) => star.name === playerOfYear.name)
+      : undefined;
+  // The country's best player is always an All-American
+  const isAmerican = (c: (typeof candidates)[number]) => c.level >= 1 || c === winner;
   return [
     ...(winner ? [award('player-of-year', winner)] : []),
-    ...candidates.filter(({ level }) => level >= 1).map((c) => award('all-american', c)),
+    ...candidates.filter(isAmerican).map((c) => award('all-american', c)),
     ...candidates
-      .filter(({ level }) => level >= 0 && level < 1)
+      .filter((c) => c.level >= 0 && !isAmerican(c))
       .map((c) => award('all-conference', c)),
     award('mvp', candidates[0]),
   ];

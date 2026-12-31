@@ -2073,3 +2073,7 @@ button {
 .difficulty-note .status-chip {
   margin-right: 4px;
 }
+
+.race-player {
+  white-space: normal;
+}
