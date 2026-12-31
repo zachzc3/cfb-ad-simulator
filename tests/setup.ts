@@ -12,7 +12,8 @@ function seededRandom(seed: number): () => number {
 }
 
 beforeEach(() => {
-  vi.spyOn(Math, 'random').mockImplementation(seededRandom(2026));
+  // Not a spy: those remember every call, and long careers make millions
+  Math.random = seededRandom(2026);
 
   const stored = new Map<string, string>();
   vi.stubGlobal('localStorage', {

@@ -153,6 +153,20 @@ export interface Award {
   line: string; // season stats in words
 }
 
+/** The best player at another school. */
+export interface NationalStar extends StarPlayer {
+  school: string;
+  conference: string;
+}
+
+/** The National Player of the Year, from any school. */
+export interface PlayerOfYear {
+  name: string;
+  position: string;
+  school: string;
+  line: string; // season stats in words
+}
+
 export interface PortalPlayer extends StarPlayer {
   price: number;
 }
@@ -231,6 +245,8 @@ export interface GameRecap {
   headline: string;
   story: string;
   players: Array<{ name: string; position: string; line: string }>;
+  /** The other team's best player. Missing when we don't follow that team. */
+  opponentStar?: { name: string; position: string; school: string; line: string };
 }
 
 export interface ScheduledGame {
@@ -266,6 +282,7 @@ export interface SeasonSummary {
   /** The AD took a bigger job after this season. */
   movedUp?: boolean;
   awards?: Award[]; // missing in seasons from before awards
+  playerOfYear?: PlayerOfYear; // missing in seasons from before the national race
   beatRival?: boolean; // missing in seasons from before it was recorded
   rivalScore?: [us: number, them: number];
 }
@@ -370,6 +387,7 @@ export interface GameState {
   candidates: CoachCandidate[];
   schedule: ScheduledGame[];
   league: LeagueTeam[];
+  nationalStars: NationalStar[];
   postseason?: Postseason;
   history: SeasonSummary[];
   inbox: InboxMessage[];

@@ -8,6 +8,8 @@ import { postseasonWinChance } from '../engine/ratings';
 import { rivalrySeries } from '../engine/rivalry';
 import { GameRecapText } from './GameRecapText';
 import { RatingBreakdownCard } from './RatingBreakdownCard';
+import { findOpponentStar } from '../engine/nationalStars';
+import { describeStats } from '../engine/stats';
 import type { GameState, OfficeTab } from '../types/game';
 
 interface DashboardViewProps {
@@ -28,6 +30,10 @@ export function DashboardView({ state, onNavigate }: DashboardViewProps) {
   const postseasonGame = nextPostseasonGame(state);
   const postseasonOpponent = postseasonGame?.teams.find((team) => !team.isPlayer);
 
+  const opponentStar = findOpponentStar(
+    state.nationalStars,
+    postseasonOpponent?.name ?? nextGame?.opponentName
+  );
   const leaving = school.roster?.portal?.leaving.length ?? 0;
   const goal = goalStatus(state);
   const isRivalryWeek = clock.phase === 'regular-season' && nextGame?.isRivalry;
@@ -218,6 +224,15 @@ export function DashboardView({ state, onNavigate }: DashboardViewProps) {
                 </>
               ) : (
                 <div className="kpi-hint">{state.postseason?.result || 'Regular season complete.'}</div>
+              )}
+              {opponentStar && (
+                <div className="kpi-hint">
+                  Watch out for <strong>{opponentStar.name}</strong>,{' '}
+                  {opponentStar.position.toLowerCase()}
+                  {opponentStar.stats?.games
+                    ? ` (${describeStats(opponentStar.position, opponentStar.stats)} this season)`
+                    : ''}
+                </div>
               )}
             </div>
           </div>

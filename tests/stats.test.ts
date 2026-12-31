@@ -87,20 +87,20 @@ describe('awards', () => {
     for (const position of POSITIONS) {
       const winners = [2, 4].map((impact) => {
         let count = 0;
-        for (let i = 0; i < 60; i++) {
-          const awards = pickAwards(afterSeason([star(position, impact)]), 9);
+        for (let i = 0; i < 200; i++) {
+          const awards = pickAwards(afterSeason([star(position, impact)]));
           count += Number(awards.some(({ kind }) => kind !== 'mvp'));
         }
         return count;
       });
-      expect(winners[0]).toBeLessThan(25);
-      expect(winners[1]).toBeGreaterThan(50);
+      expect(winners[0]).toBeLessThan(60);
+      expect(winners[1]).toBeGreaterThan(130);
     }
   });
 
   it('name one MVP, and give each player one honor of each level at most', () => {
     for (let i = 0; i < 100; i++) {
-      const awards = pickAwards(afterSeason([star('Quarterback', 4), star('Safety', 4), star('Linebacker', 3)]), 11);
+      const awards = pickAwards(afterSeason([star('Quarterback', 4), star('Safety', 4), star('Linebacker', 3)]));
       expect(awards.filter(({ kind }) => kind === 'mvp')).toHaveLength(1);
       expect(awards.filter(({ kind }) => kind === 'player-of-year').length).toBeLessThanOrEqual(1);
       const teams = awards.filter(({ kind }) => kind === 'all-american' || kind === 'all-conference');
@@ -108,18 +108,20 @@ describe('awards', () => {
     }
   });
 
-  it('keep the national award for winning teams', () => {
-    let won = 0;
-    for (let i = 0; i < 100; i++) {
-      const school = afterSeason([star('Quarterback', 4), star('Linebacker', 4), star('Safety', 4)]);
-      expect(pickAwards(school, 7).some(({ kind }) => kind === 'player-of-year')).toBe(false);
-      won += Number(pickAwards(school, 12).some(({ kind }) => kind === 'player-of-year'));
-    }
-    expect(won).toBeGreaterThan(0);
+  it('include the national award only when our player won it', () => {
+    const school = afterSeason([star('Quarterback', 4), star('Safety', 4)]);
+    const winner = { name: 'Safety', position: 'Safety', school: school.name, line: '' };
+    const national = (playerOfYear?: typeof winner) =>
+      pickAwards(school, playerOfYear).filter(({ kind }) => kind === 'player-of-year');
+    expect(national(winner).map(({ name }) => name)).toEqual(['Safety']);
+    const honors = pickAwards(school, winner).filter(({ name }) => name === 'Safety');
+    expect(honors.map(({ kind }) => kind)).toContain('all-american');
+    expect(national({ ...winner, school: 'Delta State' })).toEqual([]);
+    expect(national()).toEqual([]);
   });
 
   it('need most of a season', () => {
-    expect(pickAwards(afterSeason([star('Quarterback', 4)], 5), 12)).toEqual([]);
+    expect(pickAwards(afterSeason([star('Quarterback', 4)], 5))).toEqual([]);
   });
 
   it('are saved, announced and counted in the legacy score', () => {
