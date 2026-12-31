@@ -23,21 +23,30 @@ describe('difficulty labels', () => {
     }
   });
 
+  // One test per level, because playing this many careers is slow
+  const careers = { easier: 40, fair: 60, hard: 40 };
+  const shares = new Map<DifficultyLevel, number>();
+  const firedShare = (level: DifficultyLevel) => {
+    const ids = schoolsAt(level);
+    const count = () =>
+      ids.reduce((total, id) => total + firedCareers(id, random, careers[level]).length, 0);
+    const share = shares.get(level) ?? count() / (ids.length * careers[level]);
+    shares.set(level, share);
+    return share;
+  };
+
+  it.each(['easier', 'fair', 'hard'] as const)('call a school %s for a reason', (level) => {
+    const share = firedShare(level);
+    // Even the hard jobs leave a careless AD a chance, and the easier ones still have a risk
+    expect(share).toBeGreaterThan(0.02);
+    expect(share).toBeLessThan(0.75);
+  });
+
   it('match how often careless ADs get fired', () => {
-    const firedShare = (level: DifficultyLevel, careers: number) => {
-      const ids = schoolsAt(level);
-      const fired = ids.reduce((total, id) => total + firedCareers(id, random, careers).length, 0);
-      return fired / (ids.length * careers);
-    };
-    const easier = firedShare('easier', 40);
-    const fair = firedShare('fair', 60);
-    const hard = firedShare('hard', 40);
+    const [easier, fair, hard] = [firedShare('easier'), firedShare('fair'), firedShare('hard')];
     // Easier and fair are close, so leave room for luck
     expect(easier).toBeLessThan(fair + 0.1);
     expect(easier).toBeLessThan(hard - 0.1);
     expect(fair).toBeLessThan(hard);
-    // Even the hard jobs leave a careless AD a chance, and the easier ones still have a risk
-    expect(easier).toBeGreaterThan(0.02);
-    expect(hard).toBeLessThan(0.75);
   });
 });

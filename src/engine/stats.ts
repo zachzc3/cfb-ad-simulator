@@ -21,10 +21,9 @@ export type GameStats = Record<string, PlayerStats>;
  * outscores the team.
  */
 export function playStats(stars: StarPlayer[], points: number): GameStats {
-  const at = (...positions: string[]) =>
-    stars
-      .filter(({ position }) => positions.includes(position))
-      .sort((a, b) => b.impact - a.impact);
+  const best = stars.length > 1 ? [...stars].sort((a, b) => b.impact - a.impact) : stars;
+  const at = (first: string, second = first) =>
+    best.filter(({ position }) => position === first || position === second);
   const game: GameStats = {};
 
   const passers = at('Quarterback');
