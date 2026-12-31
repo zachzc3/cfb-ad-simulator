@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ballot Box Clicker</title>
-<meta name="claude:search" content="A political clicker and idle game. Click an illustrated ballot box to collect votes, hire campaign staff, win timed election nights and climb from student council to Leader of Earth, then restart in other worlds such as the UK, France, India, Brazil, Japan, ancient Rome and Mars. Bright campaign-poster look with a scene that changes as you rise. Similar to Cookie Clicker, an incremental or tycoon game with prestige.">
+<meta name="claude:search" content="A political clicker and idle game. Click an illustrated ballot box to collect votes, hire campaign staff, win timed election nights, survive scandals and climb from student council to Leader of Earth, then restart in other worlds such as the UK, France, India, Brazil, Japan, ancient Rome and Mars. Bright campaign-poster look with a scene that changes as you rise. Similar to Cookie Clicker, an incremental or tycoon game with prestige.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
 <style>
@@ -85,6 +85,11 @@ ol.rungs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column-r
 .rungs .now::before{border-color:var(--acc);width:22px;height:22px}
 .rungs .now{font-weight:800}
 .rungs li:not(.done):not(.now){color:var(--mute)}
+.scan{background:#fff0d6;border-radius:12px;padding:14px;margin:10px 0}
+.scan>div:first-child{display:flex;justify-content:space-between;gap:10px}
+.scan .lv{white-space:nowrap}.scan .btns button{flex:1 1 150px;background:#fff;font-size:15px}
+.alt:disabled{border-color:var(--line);color:var(--mute)}
+.follow{background:#fff0d6;border-radius:10px;padding:12px;margin-top:12px}
 .big{font-size:44px;font-weight:900;font-stretch:120%;line-height:1;color:var(--hud)}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px}
 .stats b{display:block;font-size:24px;font-weight:900}
@@ -251,7 +256,7 @@ const STAFF=[['Best friend','Tells everyone at lunch',1,.06],['Hallway posters',
 const UPS=[['hand','Firmer handshake','Clicks x2',1.5,6,60],['speech','Stump speech','Clicks also earn +1% of your votes per second',400,25,12],['gotv','Get out the vote','All staff +25%',150,13,60]];
 const OFFICE_COST=[15,200,2500,3.3e4,4.3e5,5.6e6,7.2e7,9.4e8,1.2e10,1.6e11,2.1e12,2.7e13];
 const PROMISES={pizza:['Pizza Fridays','Clicks x2'],parks:['A park on every block','Staff collect 40% more'],holes:['Fix every pothole','Staff cost 12% less'],nap:['Citywide nap time','+2 automatic clicks per second'],statue:['Tasteful gold statue of you','Golden ballots come 40% more often'],debate:['Debate anyone, anywhere','Rivals collect 12% fewer votes'],swing:['Listen to swing voters','+4% chance of a 10x click'],cheque:['Stimulus cheques','15 minutes of votes, right now'],hours:['Longer polling hours','Election night lasts 5 seconds more'],wifi:['Free wifi on buses','Boosts last 50% longer']};
-const PERKS=[['name','Famous last name','Clicks x2',2,8],['machine','Party machine','Staff collect 50% more',2,8],['donors','Old friends','Start each career with 10 each of two more staff types',1,3],['mgr','Campaign manager','+2 automatic clicks per second',2,5],['night','Night shift','Earn 10% more while you are away',1,5],['tie','Lucky tie','Golden ballots come 25% more often',2,3]];
+const PERKS=[['name','Famous last name','Clicks x2',2,8],['machine','Party machine','Staff collect 50% more',2,8],['donors','Old friends','Start each career with 10 each of two more staff types',1,3],['mgr','Campaign manager','+2 automatic clicks per second',2,5],['night','Night shift','Earn 10% more while you are away',1,5],['tie','Lucky tie','Golden ballots come 25% more often',2,3],['law','Very good lawyer','Cover-ups work 10% more often',2,3]];
 // Risky option: [label, chance, win text, lose text, seconds of income]. Safe option: [label, text, seconds].
 const NEWS=[
  ['Your campaign mascot has been spotted eating at a rival\'s cookout.',['Deny it is your mascot',.5,'Nobody can prove a thing. Votes pour in.','There is video. In slow motion.',150],['Say it was hungry','Honest and relatable.',45]],
@@ -264,10 +269,20 @@ const NEWS=[
  ['Someone built a life-size butter sculpture of you.',['Give a speech beside it',.5,'Buttery smooth delivery.','It melted during the good bit.',160],['Send a thank-you card','Good manners win votes.',45]],
  ['Your rival challenges you to a pie-eating contest.',['Accept',.5,'Three pies. No regrets.','You finished second to a dentist.',170],['Judge it instead','Fair, firm and full.',50]],
  ['The campaign bus has taken a wrong turn into a parade.',['Join the parade',.6,'Best float by a mile.','You were behind the horses.',140],['Wave and reverse','Beep. Beep. Votes.',45]]];
-const ACH=[['c1','First ballot','Cast one vote by hand',s=>s.clicks>=1],['c500','Sore finger','Click 500 times',s=>s.clicks>=500],['c5k','Iron wrist','Click 5,000 times',s=>s.clicks>=5000],['v1','A whole person','Collect one full vote',s=>s.life>=1],['v1m','Landslide','Collect 1 million votes',s=>s.life>=1e6],['v8b','Everyone alive','Collect 8 billion votes',s=>s.life>=8e9],['v1q','Who is voting?','Collect 1 quadrillion votes',s=>s.life>=1e15],['r1','Sworn in','Win your first office',s=>s.wins>=1],['r25','Career politician','Win 25 offices',s=>s.wins>=25],['l1','Concession speech','Lose an election',s=>s.losses>=1],['g10','Gold rush','Catch 10 golden ballots',s=>s.golds>=10],['s100','Full office','Employ 100 staff',s=>s.staff.reduce((a,b)=>a+b)>=100],['n10','Spin doctor','Answer 10 news stories',s=>s.news>=10],['e1','Pale blue dot','Lead the Earth',s=>s.done>=1],['e3','World traveller','Finish in 3 different worlds',s=>Object.keys(s.fin).length>=3],['e5','Everything, everywhere','Finish in 5 different worlds',s=>Object.keys(s.fin).length>=5],['e8','Frequent flyer','Finish in all 8 worlds',s=>Object.keys(s.fin).length>=8]];
+// Each scandal has a headline for each of its three levels.
+const SCANDALS=[
+ ['Browniegate','You ate the last brownie at the charity bake sale.','A crumb expert has come forward.','The brownie documentary is out, in three parts.'],
+ ['The karaoke tape','Your karaoke night was recorded.','The key change has leaked.','It is number one in eleven countries.'],
+ ['The goose affair','You lost an argument with a goose.','The goose has hired a lawyer.','The goose is now polling at 12%.'],
+ ['The overdue book','You never returned a library book.','The librarian kept every receipt.','The fine is now bigger than the library.'],
+ ['The haircut','An old photo of your haircut has surfaced.','There is a second angle.','The haircut has its own museum wing.'],
+ ['Parkinggate','You parked across four spaces.','Four drivers have formed a support group.','The support group has formed a party.'],
+ ['The diary','Your cousin wrote your diary for you.','Your cousin would like royalties.','Your cousin has written the sequel.'],
+ ['Two good dogs','You told two different dogs they were the best dog.','Both dogs have been interviewed.','The dogs have released a joint statement.']];
+const ACH=[['s1','It was the intern','Clear 5 scandals',s=>s.cleared>=5],['s3','Any publicity','Win an election with 3 scandals',s=>s.teflon>=1],['c1','First ballot','Cast one vote by hand',s=>s.clicks>=1],['c500','Sore finger','Click 500 times',s=>s.clicks>=500],['c5k','Iron wrist','Click 5,000 times',s=>s.clicks>=5000],['v1','A whole person','Collect one full vote',s=>s.life>=1],['v1m','Landslide','Collect 1 million votes',s=>s.life>=1e6],['v8b','Everyone alive','Collect 8 billion votes',s=>s.life>=8e9],['v1q','Who is voting?','Collect 1 quadrillion votes',s=>s.life>=1e15],['r1','Sworn in','Win your first office',s=>s.wins>=1],['r25','Career politician','Win 25 offices',s=>s.wins>=25],['l1','Concession speech','Lose an election',s=>s.losses>=1],['g10','Gold rush','Catch 10 golden ballots',s=>s.golds>=10],['s100','Full office','Employ 100 staff',s=>s.staff.reduce((a,b)=>a+b)>=100],['n10','Spin doctor','Answer 10 news stories',s=>s.news>=10],['e1','Pale blue dot','Lead the Earth',s=>s.done>=1],['e3','World traveller','Finish in 3 different worlds',s=>Object.keys(s.fin).length>=3],['e5','Everything, everywhere','Finish in 5 different worlds',s=>Object.keys(s.fin).length>=5],['e8','Frequent flyer','Finish in all 8 worlds',s=>Object.keys(s.fin).length>=8]];
 
 /* ---------- Rules (no page access in this part) ---------- */
-const fresh=()=>({ver:1,votes:0,term:0,life:0,clicks:0,staff:STAFF.map(()=>0),up:{hand:0,speech:0,gotv:0},world:'usa',rung:0,path:{},prom:{},pending:null,race:null,buffs:[],gold:null,goldIn:45,newsIn:70,story:null,lp:0,lpAll:0,perk:{},done:0,fin:{},wins:0,losses:0,golds:0,news:0,ach:{},auto:0,time:0,last:Date.now(),amt:1,sound:false});
+const fresh=()=>({ver:1,votes:0,term:0,life:0,clicks:0,staff:STAFF.map(()=>0),up:{hand:0,speech:0,gotv:0},world:'usa',rung:0,path:{},prom:{},pending:null,scan:[],cut:0,cleared:0,teflon:0,race:null,buffs:[],gold:null,goldIn:45,newsIn:70,story:null,lp:0,lpAll:0,perk:{},done:0,fin:{},wins:0,losses:0,golds:0,news:0,ach:{},auto:0,time:0,last:Date.now(),amt:1,sound:false});
 let S=fresh();
 const W=()=>WORLDS[S.world],pr=k=>S.prom[k]||0,pk=k=>S.perk[k]||0;
 let on=()=>{}; // page hook: on(event, data)
@@ -290,7 +305,7 @@ let M={};
 function calc(){ // cached multipliers, refreshed whenever state changes
  const a=allMult();
  M.staff=a*1.25**S.up.gotv*1.4**pr('parks')*1.5**pk('machine')*pathMult('staff',1.5)*(W().staff||1);
- M.click=a*2**S.up.hand*2**pr('pizza')*2**pk('name')*pathMult('click',2)*(W().click||1);
+ M.click=a*2**S.up.hand*2**pr('pizza')*2**pk('name')*pathMult('click',2)*(W().click||1)*1.25**S.scan.filter(x=>x.h>=3).length;
  M.base=STAFF.reduce((t,x,i)=>t+S.staff[i]*x[3]*mile(S.staff[i]),0)*M.staff;
  M.crit=.03+(W().crit||0)+.04*pr('swing');
  M.auto=2*pr('nap')+2*pk('mgr');
@@ -310,8 +325,27 @@ function staffCost(i,n){return STAFF[i][2]*.88**pr('holes')*G**S.staff[i]*(G**n-
 function staffMax(i){return Math.max(0,Math.floor(Math.log(S.votes*(G-1)/staffCost(i,1)+1)/Math.log(G)+1e-9))}
 function buyStaff(i,n){n=n||Math.max(1,staffMax(i));const c=staffCost(i,n);if(S.votes<c)return false;S.votes-=c;S.staff[i]+=n;calc();return true}
 const officeCost=k=>OFFICE_COST[k]*W().mult;
+// Scandals: rivals gain 8% per level. Every office won raises each one a level, up to 3.
+const scanHurt=()=>.08*S.scan.reduce((a,x)=>a+x.h,0);
+function addScandal(){
+ if(S.scan.length>=3||S.rung>=rungs().length)return null;
+ const free=SCANDALS.map((_,i)=>i).filter(i=>!S.scan.some(x=>x.i===i)),x={i:free[Math.floor(Math.random()*free.length)],h:1,t:0};
+ S.scan.push(x);calc();on('scandal',x);return x;
+}
+const sorryCost=x=>officeCost(S.rung)*.1*x.h,coverCost=()=>officeCost(S.rung)*.03,coverOdds=()=>.5+.1*pk('law');
+const scanBusy=()=>!!S.race||!!S.pending||S.rung>=rungs().length;
+function dropScandal(x){S.scan=S.scan.filter(y=>y!==x);S.cleared++;calc()}
+function apologise(x){const c=sorryCost(x);if(scanBusy()||!S.scan.includes(x)||S.votes<c)return false;S.votes-=c;dropScandal(x);return true}
+function coverUp(x){ // one try per scandal per office; returns null if not allowed
+ const c=coverCost();if(scanBusy()||!S.scan.includes(x)||x.t||S.votes<c)return null;
+ S.votes-=c;if(Math.random()<coverOdds()){dropScandal(x);return true}
+ x.t=1;x.h=Math.min(3,x.h+1);calc();return false;
+}
+const canCut=()=>!scanBusy()&&S.scan.length<3&&S.cut!==S.rung+1;
+const cutGain=()=>M.base*300+perClick()*100;
+function shortcut(){if(!canCut())return 0;const n=cutGain();S.cut=S.rung+1;gain(n);addScandal();return n}
 const raceLen=()=>20+5*pr('hours');
-const rivalTotal=k=>officeCost(k)*.4*(W().rival||1)*.88**pr('debate');
+const rivalTotal=k=>officeCost(k)*.4*(W().rival||1)*.88**pr('debate')*(1+scanHurt());
 function file(){
  const o=rungs()[S.rung],c=officeCost(S.rung);
  if(!o||o.fork||S.race||S.pending||S.votes<c)return false;
@@ -321,9 +355,13 @@ const rivalNow=r=>{if(r.second)return r.them;const p=Math.min(1,r.t/r.dur);retur
 function endRace(won){
  const r=S.race,o=rungs()[S.rung];S.race=null;
  if(!won){S.losses++;S.votes+=r.cost/2;return on('lost',o)}
+ if(S.scan.length>=3)S.teflon++;
  S.rung++;S.wins++;
  if(S.rung>=rungs().length){S.done++;S.fin[S.world]=(S.fin[S.world]||0)+1}
- else{const k=Object.keys(PROMISES);S.pending=[];while(S.pending.length<3)S.pending.push(k.splice(Math.floor(Math.random()*k.length),1)[0])}
+ else{
+  for(const x of S.scan){x.h=Math.min(3,x.h+1);x.t=0}
+  if(S.rung>=2&&Math.random()<.3)addScandal();
+  const k=Object.keys(PROMISES);S.pending=[];while(S.pending.length<3)S.pending.push(k.splice(Math.floor(Math.random()*k.length),1)[0])}
  calc();on('won',o);
 }
 function promise(k){
@@ -345,14 +383,14 @@ function answer(risky){
  const inc=s=>M.base*s+perClick()*s/4;
  if(!risky){const v=inc(n[2][2]);gain(v);return n[2][1]+' +'+fmt(v)+' votes'}
  if(Math.random()<n[1][1]){const v=inc(n[1][4]);gain(v);return n[1][2]+' +'+fmt(v)+' votes'}
- const v=S.votes*.05;S.votes-=v;return n[1][3]+' −'+fmt(v)+' votes';
+ const v=S.votes*.05;S.votes-=v;const x=Math.random()<.35&&addScandal();return n[1][3]+' −'+fmt(v)+' votes'+(x?'. Now it is a scandal: '+SCANDALS[x.i][0]:'');
 }
 const lpFor=()=>S.rung>=rungs().length?12+W().lp:S.rung>=7?S.rung-5:0;
 const canEnter=k=>S.done>=WORLDS[k].need;
 function newCareer(k){
  if(!canEnter(k)||S.race||S.pending)return false;
  const l=lpFor(),f=fresh();S.lp+=l;S.lpAll+=l;
- for(const x of['votes','term','staff','up','rung','path','prom','pending','race','buffs','gold','goldIn','newsIn','story','auto'])S[x]=f[x];
+ for(const x of['votes','term','staff','up','rung','path','prom','pending','scan','cut','race','buffs','gold','goldIn','newsIn','story','auto'])S[x]=f[x];
  S.world=k;for(let i=0;i<2*pk('donors');i++)S.staff[i]=10;
  calc();return true;
 }
@@ -393,6 +431,7 @@ function restore(o){ // merge a save over defaults; reject anything malformed
   else if(k==='staff'){if(Array.isArray(v))n.staff=f.staff.map((_,i)=>Math.max(0,Math.floor(+v[i]||0)))}
   else if(['up','prom','perk','fin','ach','path'].includes(k)){if(v&&typeof v==='object'){n[k]={...d};for(const j in v)if(Number.isFinite(v[j])&&v[j]>=0)n[k][j]=v[j]}}}
  if(Array.isArray(o.pending)){const p=o.pending.filter(k=>typeof k==='string'&&Object.hasOwn(PROMISES,k));if(p.length)n.pending=p}
+ if(Array.isArray(o.scan))for(const x of o.scan)if(x&&Number.isInteger(x.i)&&SCANDALS[x.i]&&[1,2,3].includes(x.h)&&n.scan.length<3&&!n.scan.some(y=>y.i===x.i))n.scan.push({i:x.i,h:x.h,t:x.t?1:0});
  S=n;S.rung=Math.min(Math.floor(S.rung),rungs().length);
  if(o.race&&Number.isFinite(o.race.cost))S.votes+=o.race.cost; // an interrupted election refunds its fee
  calc();return true;
@@ -489,15 +528,26 @@ function paintCamp(){
 /* Offices tab */
 let runKey='';
 function paintRun(){
- const L=rungs(),o=L[S.rung],key=[S.world,S.rung,JSON.stringify(S.path),!!S.race,!!S.pending].join();
+ const L=rungs(),o=L[S.rung],key=[S.world,S.rung,JSON.stringify(S.path),!!S.race,!!S.pending,JSON.stringify(S.scan),S.cut].join();
  if(key!==runKey){runKey=key;
   let h='';
   if(!o)h=`<div class="next"><h2>You did it, ${L[L.length-1].name}</h2><p>There is no higher office here. Another world needs you.</p><button class="go" data-do="worlds">Choose your next world</button></div>`;
   else if(o.fork)h=`<div class="next"><h2>${o.q}</h2><p>Pick a route. You can take the other one in a later career.</p><div class="forks">${o.fork.map((f,i)=>`<button class="pick" data-fork="${i}"><h3>${f.name}</h3><span>${f.of.map(x=>x[0]).join(', then ')}</span><span class="mute">${f.why}</span></button>`).join('')}</div></div>`;
   else h=`<div class="next"><p class="mute">Next election</p><h2>${o.name}</h2><p>Against ${o.rival}</p><div class="bar"><i id="fbar"></i></div><p id="fneed"></p><button class="go" id="fbtn" data-do="file"></button><p class="mute" id="fodds"></p></div>`;
+  if(o){
+   h+=`<div class="head"><h2>Scandals</h2><span class="mute">${S.scan.length?`Rivals collect ${Math.round(scanHurt()*100)}% more`:'None. For now.'}</span></div><p class="mute">Each win makes every scandal a level worse, up to 3. At level 3 you are famous for it: clicks +25%.</p>`;
+   h+=S.scan.map((x,j)=>`<div class="scan"><div><h3>${SCANDALS[x.i][0]}</h3><b class="lv">Level ${x.h}</b></div><p>${SCANDALS[x.i][x.h]}</p><div class="btns"><button class="alt" data-sorry="${j}"></button><button class="alt" data-cover="${j}"></button></div></div>`).join('');
+   h+=`<button class="row" id="cut" data-do="cut"><span class="n">!</span><span><h3>Take a shortcut</h3><span class="mute">${S.cut===S.rung+1?'Already used for this office':S.scan.length>=3?'You have all the scandals you can handle':'Votes now, a new scandal to go with them. Once per office.'}</span></span><span class="pay"></span></button>`;
+  }
   h+=`<div class="head"><h2>The ladder</h2><span class="mute">Each win: everything x1.3</span></div><ol class="rungs">`+L.map((x,i)=>`<li class="${i<S.rung?'done':i===S.rung?'now':''}"><span>${x.fork?x.fork.map(f=>f.of[x.i][0]).join(' or '):x.name}</span><span class="mute">${i<S.rung?'Won':fmt(officeCost(i))}</span></li>`).join('')+'</ol>';
   const ps=Object.keys(S.prom);if(ps.length)h+=`<div class="head"><h2>Promises made</h2></div>`+ps.map(k=>`<p><b>${PROMISES[k][0]}</b>${S.prom[k]>1?' x'+S.prom[k]:''}: ${PROMISES[k][1]}</p>`).join('');
   $('run').innerHTML=h;
+ }
+ if(o){
+  const q=scanBusy();
+  document.querySelectorAll('[data-sorry]').forEach(b=>{const c=sorryCost(S.scan[b.dataset.sorry]);b.disabled=q||S.votes<c;set(b,'Apologise: '+fmt(c)+' votes')});
+  document.querySelectorAll('[data-cover]').forEach(b=>{const x=S.scan[b.dataset.cover];b.disabled=q||!!x.t||S.votes<coverCost();set(b,x.t?'Cover-up failed':`Cover it up: ${fmt(coverCost())} votes, ${Math.round(coverOdds()*100)}% chance`)});
+  $('cut').disabled=!canCut();$('cut').classList.toggle('can',canCut());set($('cut').children[2],'+'+fmt(cutGain()));
  }
  if(o&&!o.fork){
   const c=officeCost(S.rung),b=$('fbtn');$('fbar').style.width=Math.min(100,S.votes/c*100)+'%';
@@ -512,6 +562,9 @@ $('run').onclick=e=>{
  if(b.dataset.fork!==undefined){S.path[rungs()[S.rung].seg]=+b.dataset.fork;calc();beep(600,.1)}
  else if(b.dataset.do==='file'){if(file()){beep(700,.2);$('box').focus({preventScroll:true})}}
  else if(b.dataset.do==='worlds')go('world');
+ else if(b.dataset.do==='cut')shortcut();
+ else if(b.dataset.sorry){const x=S.scan[b.dataset.sorry];if(apologise(x)){toast('You said sorry and meant it. '+SCANDALS[x.i][0]+' is over.');beep(560,.15)}}
+ else if(b.dataset.cover){const x=S.scan[b.dataset.cover],ok=coverUp(x);if(ok!==null){toast(ok?SCANDALS[x.i][0]+' has been quietly forgotten.':'The cover-up was worse. '+SCANDALS[x.i][x.h]);beep(ok?560:160,.2)}}
  paint();
 };
 
@@ -560,10 +613,11 @@ function ask(t,p,yes,fn){if(!show(`<h2></h2><p></p><div class="btns"><button cla
 function pend(){ // a won election always owes the player a promise
  if(!S.pending||dlg.open)return;
  const o=rungs()[S.rung-1];
- show(`<h2>You won!</h2><p>You are now <b>${o?o.name:'in office'}</b>. Everything you earn goes up by 30%. Now keep one campaign promise:</p><div class="forks">${S.pending.map(k=>`<button class="pick" data-k="${k}"><h3>${PROMISES[k][0]}</h3><span>${PROMISES[k][1]}</span></button>`).join('')}</div>`,true);
+ show(`<h2>You won!</h2><p>You are now <b>${o?o.name:'in office'}</b>. Everything you earn goes up by 30%.</p>${S.scan.length?`<p class="follow"><b>${S.scan.length>1?'Your scandals followed you':'A scandal followed you'}.</b> ${S.scan.map(x=>SCANDALS[x.i][x.h]).join(' ')} Your next rival collects ${Math.round(scanHurt()*100)}% more. Deal with it in Offices.</p>`:''}<p style="margin-top:12px">Now keep one campaign promise:</p><div class="forks">${S.pending.map(k=>`<button class="pick" data-k="${k}"><h3>${PROMISES[k][0]}</h3><span>${PROMISES[k][1]}</span></button>`).join('')}</div>`,true);
  dlg.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{promise(b.dataset.k);dlg.close();save();paint()});
 }
 on=(ev,d)=>{
+ if(ev==='scandal'){toast('Scandal! '+SCANDALS[d.i][1]);beep(200,.3,'sawtooth')}
  if(ev==='runoff'){toast('No majority yet. It goes to a runoff!');beep(620,.3)}
  if(ev==='ach')toast('Achievement: '+d[1]);
  if(ev==='lost'){toast('You lost to '+d.rival+'. Half your votes came back. Build up and run again.');beep(160,.4,'sawtooth')}
@@ -590,7 +644,7 @@ function paint(){
  set($('title'),S.rung?L[S.rung-1].name+', '+W().name:'Ballot Box Clicker, '+W().name);
  set($('votes'),fmt(S.votes)+' votes');
  set($('rate'),fmt(vps())+' per second, '+fmt(perClick())+' per click');
- set($('buffs'),S.buffs.map(b=>`${b.n} x${b.m} for ${Math.ceil(b.t)}s`).join('   '));
+ set($('buffs'),S.buffs.map(b=>`${b.n} x${b.m} for ${Math.ceil(b.t)}s`).concat(S.scan.length&&S.rung<L.length?[`${S.scan.length} scandal${S.scan.length>1?'s':''}: rivals +${Math.round(scanHurt()*100)}%`]:[]).join(', '));
  const g=$('gold');if(S.gold){g.style.left=S.gold.x+'%';g.style.top=S.gold.y+'%'}g.hidden=!S.gold;
  if(!!S.race!==raceOn){raceOn=!!S.race;$('race').hidden=!raceOn;if(raceOn)$('race').innerHTML='<b></b><div class="lane"><span>You</span><span></span></div><div class="bar"><i></i></div><div class="lane"><span></span><span></span></div><div class="bar them"><i></i></div>'}
  if(S.race){const r=S.race,q=$('race').children,n=rivalNow(r);set(q[0],`${r.second?'Runoff':'Election night'}: ${Math.ceil(r.dur-r.t)}s left. Click the box!`);set(q[1].children[1],fmt(r.you)+' of '+fmt(r.them));q[2].firstChild.style.width=Math.min(100,r.you/r.them*100)+'%';set(q[3].children[0],o.rival);set(q[3].children[1],fmt(n));q[4].firstChild.style.width=n/r.them*100+'%'}
