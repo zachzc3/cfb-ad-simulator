@@ -158,7 +158,7 @@ dialog .forks{margin-top:14px}
 #atlas button{position:absolute;transform:translate(-50%,-50%);background:white;color:#14183a;border-radius:12px;padding:4px;font-size:12px;font-weight:800}
 #atlas button:disabled{background:#c0cdef}
 #atlas button.current{background:#ffcb34}
-#staff .training{display:flex;gap:10px;justify-content:space-between;align-items:center;text-align:left;width:100%;padding:10px 12px;background:var(--tint,#edf1ff);border-radius:9px;margin-bottom:10px;font-size:14px;color:var(--ink)}
+#courses .training{display:flex;gap:10px;justify-content:space-between;align-items:center;text-align:left;width:100%;padding:10px 12px;background:var(--tint,#edf1ff);border-radius:9px;margin-bottom:10px;font-size:14px;color:var(--ink)}
 .training progress{display:block;width:100%;height:7px;margin:6px 0;accent-color:var(--hud)}
 .training small{display:block;font-size:13px;margin-top:3px}
 .training strong{white-space:nowrap}
@@ -214,13 +214,24 @@ dialog .forks{margin-top:14px}
 #desk b{color:#ffce53}
 @media(prefers-reduced-motion:no-preference){#calls span.ahead,#calls span.behind{animation:declare .32s ease-out}
 @keyframes declare{from{transform:scale(.75);opacity:.4}}}
+#tabs button{position:relative;font-size:clamp(12px,3.4vw,15px);padding:3px 1px}
+#tabs .dot::after{position:absolute;top:3px;right:5px}
+.poster{display:flex;align-items:center;justify-content:space-between;background:repeating-conic-gradient(from 5deg at 12% 110%,#ffc33e 0 12deg,#ffda66 12deg 24deg);padding:16px 12px;border:3px solid var(--ink);border-radius:12px;box-shadow:0 4px var(--ink)}
+.poster h2{font-size:clamp(20px,6vw,30px);transform:rotate(-3deg);text-shadow:1px 2px white}
+.poster a{background:var(--ink);color:white;font-weight:bold;font-size:14px;padding:9px;border-radius:8px;text-decoration:none}
+#ups .row,#courses .training{border:2px solid var(--ink);box-shadow:0 3px var(--ink);border-radius:11px;margin-bottom:12px;background:#fff9e9;padding:10px;gap:8px}
+#ups .n{background:#ffcf50;color:var(--ink);border:2px solid;border-radius:50%;line-height:40px;font-size:19px}
+#ups .can .pay,#courses .training:enabled strong{background:#107452;color:white;box-shadow:0 3px #053e32}
+#courses em{display:block;font-style:normal;font-weight:800;color:var(--hud);margin-bottom:4px}
+@media(max-width:420px){#ups .row{grid-template-columns:44px 1fr}#ups .pay{grid-column:2}#courses .training{flex-wrap:wrap}}
+.mast{display:flex;align-items:center;justify-content:center;gap:12px}.mast a{color:white;font-size:14px;font-weight:bold;text-underline-offset:3px}
 </style>
 </head>
 <body>
 <main id="app">
   <div id="stage">
     <div id="hud">
-      <h1 id="title">Ballot Box Clicker</h1>
+      <div class="mast"><h1 id="title">Ballot Box Clicker</h1><a href="updates.html">Updates</a></div>
       <div id="votes">0 votes</div>
       <div id="rate"></div>
       <div id="buffs"></div>
@@ -249,6 +260,7 @@ dialog .forks{margin-top:14px}
   <div id="panel">
     <div id="tabs" role="tablist">
       <button role="tab" id="t-camp" data-tab="camp">Campaign</button>
+      <button role="tab" id="t-shop" data-tab="shop">Upgrades</button>
       <button role="tab" id="t-run" data-tab="run">Offices</button>
       <button role="tab" id="t-world" data-tab="world">Worlds</button>
       <button role="tab" id="t-rec" data-tab="rec">Records</button>
@@ -256,10 +268,17 @@ dialog .forks{margin-top:14px}
     <div id="body">
       <section id="camp">
  <div id="brief"><button id="hq"></button><button id="target"><strong id="office"></strong><span id="opponent"></span><span class="bar"><i id="meter"></i></span><b id="filing"></b></button><div id="mission"></div></div>
-        <div id="launchpad"><button data-room="0">Team</button><button data-room="1">Build</button><button data-room="2">Trail</button><button data-room="3">Party</button><button data-room="4">Dynasty</button></div><div id="event" hidden><div><b></b><span></span></div><p></p><div class="bar"><i></i></div><p></p></div><p class="mute" id="soon"></p><div class="head"><h2>Your pitch</h2></div><div id="ups"></div>
+        <div id="launchpad"><button data-room="0">Team</button><button data-room="1">Build</button><button data-room="2">Trail</button><button data-room="3">Party</button><button data-room="4">Dynasty</button></div><div id="event" hidden><div><b></b><span></span></div><p></p><div class="bar"><i></i></div><p></p></div><p class="mute" id="soon"></p>
         <div class="head"><h2>Campaign staff</h2><div class="seg" id="amt"></div></div>
-        <p class="mute">Hire staff to earn votes while away. Reach each marker for a free double. Training stacks with it.</p>
+        <p class="mute">Hire staff to earn votes while away. Reach each marker for a free double. Train teams in Upgrades for another ×2.</p>
         <div id="staff"></div>
+      </section>
+      <section id="shop" hidden>
+        <div class="poster"><h2>★ Upgrades</h2><a href="updates.html">Updates →</a></div>
+        <div class="head"><h2>Your pitch</h2><span class="mute">Prices in votes</span></div><div id="ups"></div>
+        <div class="head"><h2>Staff training</h2></div>
+        <p class="mute">Hire 10 of a staff type to see training. Each course doubles that team’s votes per second.</p>
+        <div id="courses"></div>
       </section>
       <section id="run" hidden></section>
       <section id="world" hidden></section>
@@ -1013,8 +1032,9 @@ $('gold').onclick=()=>{const t=catchGold();if(t){toast(t);beep(1040,.25)}paint()
 /* Campaign tab: rows are built once and updated in place, so a click never lands on a replaced button */
 $('ups').innerHTML=UPS.map((u,i)=>`<button class="row" id="u${i}"><span class="n"></span><span><h3>${u[1]}</h3><span class="mute">${u[2]}</span></span><span class="pay"></span></button>`).join('');
 $('staff').innerHTML=STAFF.map((s,i)=>`<button class="row" id="s${i}"><span class="n"></span><span><h3>${s[0]}</h3><span class="mute"></span><span class="checkpoint"><span></span><progress max="1" aria-label="Staff milestone"></progress></span></span><span class="pay"></span></button>
-<button class="training" id="train${i}" hidden><span><b></b><small></small><progress max="1"></progress><small></small></span><strong></strong></button>
 <button class="lead" id="lead${i}" hidden><span></span><strong></strong></button>`).join('');
+$('courses').innerHTML=STAFF.map((s,i)=>`<button class="training" id="train${i}" hidden><span><em>${s[0]}</em><b></b><small></small><progress max="1"></progress><small></small></span><strong></strong></button>
+`).join('');
 $('amt').innerHTML=[1,10,0].map(n=>`<button data-n="${n}">${n?'x'+n:'Max'}</button>`).join('');
 UPS.forEach((u,i)=>$('u'+i).onclick=()=>{if(buyUp(u))beep(520,.09);paint()});
 STAFF.forEach((s,i)=>$('s'+i).onclick=()=>{const before=mile(S.staff[i]);
@@ -1265,9 +1285,11 @@ function paint(){
  if(!!S.race!==raceOn){raceOn=!!S.race;$('race').hidden=!raceOn;if(raceOn)$('race').innerHTML='<b></b><div class="lane"><span>You</span><span></span></div><div class="bar"><i></i></div><div class="lane"><span></span><span></span></div><div class="bar them"><i></i></div>'}
  if(S.race){const r=S.race,q=$('race').children,n=rivalNow(r);set(q[0],r.hit?'Breaking news! Deal with it, fast.':`${r.recount?'Recount':r.second?'Runoff':'Election night'}: ${Math.max(0,Math.ceil(r.dur-r.t))}s left. Click the box!`);set(q[1].children[1],fmt(r.you)+' of '+fmt(r.them));q[2].firstChild.style.width=Math.min(100,r.you/r.them*100)+'%';set(q[3].children[0],o.rival);set(q[3].children[1],fmt(n));q[4].firstChild.style.width=n/r.them*100+'%'}
  for(const b of $('tabs').children){b.setAttribute('aria-selected',b.dataset.tab===tab);$(b.dataset.tab).hidden=b.dataset.tab!==tab}
+ $('t-shop').classList.toggle('dot',tab!=='shop'&&(UPS.some(u=>S.up[u[0]]<u[5]&&S.votes>=upCost(u))||
+  STAFF.some((s,i)=>S.staff[i]>=trainingGoal(S.training[i])&&S.votes>=trainingCost(i))));
  $('t-run').classList.toggle('dot',!!o&&!S.race&&(!!o.fork||S.votes>=officeCost(S.rung)));
  $('t-world').classList.toggle('dot',!o||PERKS.some(p=>pk(p[0])<p[4]&&S.lp>=perkCost(p)));
- ({camp:paintCamp,run:paintRun,world:paintWorld,rec:paintRec})[tab]();
+ ({camp:paintCamp,shop:paintCamp,run:paintRun,world:paintWorld,rec:paintRec})[tab]();
  paintNews();scene();
  const hs=S.race&&S.race.hit?S.race.hit.s:undefined;document.querySelectorAll('.prop').forEach(e=>e.classList.toggle('act',+e.dataset.s===hs));campaign(o);
  for(const b of $('launchpad').children){b.disabled=!!S.race||!!S.pending;b.hidden=!roomOpen(+b.dataset.room)}
