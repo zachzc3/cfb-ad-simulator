@@ -1,3 +1,4 @@
+import { DIFFICULTY, DIFFICULTY_LABELS } from '../data/difficulty';
 import { STARTER_SCHOOLS } from '../data/schools';
 import type { GameState, InboxMessage, School, SeasonSummary } from '../types/game';
 import { clamp, computeTeamRating } from './ratings';
@@ -53,6 +54,7 @@ export function createJobOffer(
   if (programs.length === 0 || Math.random() * 100 >= jobOfferChance(history[0])) return undefined;
   const offer = programs[Math.floor(Math.random() * programs.length)];
   const { financials, conference } = offer;
+  const { level, reason } = DIFFICULTY[offer.id];
   const start = STARTER_SCHOOLS.find((s) => s.id === school.id) ?? school;
   const nilBoost = Math.round((start.financials.nilCollectivePool * 0.15) / 100_000) * 100_000;
 
@@ -61,7 +63,7 @@ export function createJobOffer(
     from: 'Renee Whitlock',
     role: 'Executive Search Consultant',
     subject: `${offer.name} Wants You`,
-    body: `${offer.name} (${conference.shortName}) is looking for an athletic director, and your ${history[0].wins}-${history[0].losses} season got their attention. Team rating ${computeTeamRating(offer)}, ${millions(financials.cashOnHand)} in cash, and a Board that expects ${offer.expectationWins} wins. You would start next season. Your legacy comes with you, but everything you built at ${school.name} stays behind.`,
+    body: `${offer.name} (${conference.shortName}) is looking for an athletic director, and your ${history[0].wins}-${history[0].losses} season got their attention. Team rating ${computeTeamRating(offer)}, ${millions(financials.cashOnHand)} in cash, and a Board that expects ${offer.expectationWins} wins. ${DIFFICULTY_LABELS[level]}: ${reason} You would start next season. Your legacy comes with you, but everything you built at ${school.name} stays behind.`,
     week: clock.week,
     year: clock.year,
     category: 'finance',

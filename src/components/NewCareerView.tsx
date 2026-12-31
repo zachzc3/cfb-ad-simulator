@@ -2,6 +2,7 @@ import { Shuffle, X } from 'lucide-react';
 import { useState } from 'react';
 import { AllProjectsLink } from './AllProjectsLink';
 import { STARTER_SCHOOLS } from '../data/schools';
+import { DifficultyNote } from './DifficultyNote';
 import { LoadBackup } from './LoadBackup';
 import { computeTeamRating, formatCurrency } from '../engine/state';
 
@@ -128,6 +129,7 @@ export function NewCareerView({ onSelectSchool, onLoadBackup, onClose }: NewCare
                     </div>
 
                     <p className="school-tagline">{school.tagline}</p>
+                    <DifficultyNote schoolId={school.id} />
 
                     <div className="school-stats">
                       <div>

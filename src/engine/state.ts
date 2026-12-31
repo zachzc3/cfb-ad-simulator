@@ -66,8 +66,6 @@ const MAX_WIN_TARGET = 11;
 /** The Board remembers only part of past goodwill above this level each year. */
 const BOARD_NEUTRAL_LEVEL = 50;
 const GOODWILL_KEPT = 0.5;
-/** Board confidence that every finished season earns, before results are counted. */
-const SEASON_CREDIT = 3;
 /** Board confidence lost for a losing year, and for ending a year in debt. */
 const DEFICIT_PENALTY = 6;
 const DEBT_PENALTY = 20;
@@ -647,10 +645,10 @@ function reviewBoardStatus(
   return 'warning';
 }
 
-/** Beating the target raises it by a win. Falling well short lowers it by one. */
+/** Beating the target raises it by a win. Missing it by two or more lowers it by one. */
 function nextWinTarget(target: number, wins: number): number {
   if (wins > target) return Math.max(target, Math.min(MAX_WIN_TARGET, target + 1));
-  if (wins <= target - 3) return Math.min(target, Math.max(MIN_WIN_TARGET, target - 1));
+  if (wins <= target - 2) return Math.min(target, Math.max(MIN_WIN_TARGET, target - 1));
   return target;
 }
 
@@ -842,7 +840,7 @@ export function advanceWeek(state: GameState): GameState {
     nextSchool.financials.cashOnHand += netCash;
     nextSchool.financials.nilCollectivePool = nil.nextPool;
     nextSchool.stakeholders.boardConfidence = clamp(
-      fadeGoodwill(nextSchool.stakeholders.boardConfidence) + SEASON_CREDIT + diff * 5,
+      fadeGoodwill(nextSchool.stakeholders.boardConfidence) + diff * 5,
       0,
       100
     );
