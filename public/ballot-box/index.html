@@ -225,6 +225,24 @@ dialog .forks{margin-top:14px}
 #courses em{display:block;font-style:normal;font-weight:800;color:var(--hud);margin-bottom:4px}
 @media(max-width:420px){#ups .row{grid-template-columns:44px 1fr}#ups .pay{grid-column:2}#courses .training{flex-wrap:wrap}}
 .mast{display:flex;align-items:center;justify-content:center;gap:12px}.mast a{color:white;font-size:14px;font-weight:bold;text-underline-offset:3px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.actions button,#agents{background:#ffce48;color:var(--ink);border:2px solid;border-radius:10px;box-shadow:0 3px var(--ink);font-weight:800;padding:10px;font-size:14px}
+.actions button:disabled,#agents:disabled{background:#edf1fa;color:#465277}
+#agents{width:100%;margin-top:18px}
+#tracker{color:var(--hud);font-weight:800;text-decoration:underline;padding:8px 4px}
+#strategy nav{flex-wrap:wrap}
+#amt button{padding:0 8px}
+.badge{display:grid;justify-items:center;font-size:26px}
+.badge .n{font-size:16px}
+.earning .income{display:block;height:6px;overflow:hidden;background:#d3e8df;border-radius:6px;margin-top:6px}
+.earning .income:before{content:"";display:block;height:100%;background:#118362;transform-origin:left;animation:earn 2s linear infinite}
+@keyframes earn{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){.earning .income:before{animation:none}}
+.mark{display:grid;gap:6px;padding:14px 0;border-bottom:1px solid var(--line)}
+.mark progress{width:100%;accent-color:#13825d}
+#track p{margin-top:20px}
+#staff .pay{max-width:116px;overflow-wrap:anywhere}
+@media(max-width:400px){#staff .row{gap:6px}#staff .pay{max-width:88px;padding:8px 4px}#staff h3{overflow-wrap:anywhere}}
 </style>
 </head>
 <body>
@@ -269,13 +287,19 @@ dialog .forks{margin-top:14px}
       <section id="camp">
  <div id="brief"><button id="hq"></button><button id="target"><strong id="office"></strong><span id="opponent"></span><span class="bar"><i id="meter"></i></span><b id="filing"></b></button><div id="mission"></div></div>
         <div id="launchpad"><button data-room="0">Team</button><button data-room="1">Build</button><button data-room="2">Trail</button><button data-room="3">Party</button><button data-room="4">Dynasty</button></div><div id="event" hidden><div><b></b><span></span></div><p></p><div class="bar"><i></i></div><p></p></div><p class="mute" id="soon"></p>
+        <div class="actions"><button id="rush"></button><button id="daily"></button></div>
         <div class="head"><h2>Campaign staff</h2><div class="seg" id="amt"></div></div>
-        <p class="mute">Hire staff to earn votes while away. Reach each marker for a free double. Train teams in Upgrades for another ×2.</p>
+        <p class="mute"><button id="tracker">Milestones →</button> Buy Next hires up to the next ×2 in one purchase.</p>
         <div id="staff"></div>
       </section>
+      <section id="track" hidden><div class="poster"><h2>Milestones</h2><button class="alt" id="returnCamp">← Staff</button></div>
+<p>Each marker doubles team output. Reach 25 for a discount on the next team and 100 to boost other teams by 5%.</p><div id="marks"></div></section>
       <section id="shop" hidden>
         <div class="poster"><h2>★ Upgrades</h2><a href="updates.html">Updates →</a></div>
+        <button class="alt" id="agents"></button>
         <div class="head"><h2>Your pitch</h2><span class="mute">Prices in votes</span></div><div id="ups"></div>
+        <div class="head"><h2>Mega upgrades</h2></div>
+        <p class="mute">Stack staff multipliers for this career.</p><div id="mega"></div>
         <div class="head"><h2>Staff training</h2></div>
         <p class="mute">Hire 10 of a staff type to see training. Each course doubles that team’s votes per second.</p>
         <div id="courses"></div>
@@ -688,7 +712,7 @@ function rungs(){ // flat ladder; undecided forks appear as {seg,q,fork}
  return out;
 }
 const pathMult=(b,m)=>rungs().slice(0,S.rung).reduce((a,o)=>o.b===b?a*m:a,1);
-const buff=k=>S.buffs.reduce((a,b)=>b.k===k||b.k==='all'?a*b.m:a,1);
+const buff=k=>(Date.now()<val("rushEnd")?10:1)*S.buffs.reduce((a,b)=>b.k===k||b.k==='all'?a*b.m:a,1);
 const allMult=()=>1.3**S.rung*(1+.05*S.lpAll)*(1+.02*Object.keys(S.ach).length);
 const mile=n=>2**([10,25,50,...(W().miles||[])].filter(x=>n>=x).length+Math.floor(n/100));
 let M={};
@@ -718,13 +742,13 @@ function week(){ // start a new event when the calendar week changes, and pay th
 }
 const lv=i=>S.scan.find(x=>x.i===i)?.h||0; // level of scandal i, 0 if not open
 function calc(){ // cached multipliers, refreshed whenever state changes
- const a=allMult()*(1+coalition())*(1+.03*building(7)+.2*manager(4))*(1+(S.trust-50)/250);
- M.staff=a*(1+.06*building(0)+.08*manager(0)+.2*member(0)+.2*skill(1,1)+.3*(val('trait')===2))*(S.style===2?1.4:S.style===4?.85:1)*1.25**S.up.gotv*1.4**pr('parks')*1.5**pk('machine')*pathMult('staff',1.5)*(W().staff||1)*(1-EFF.goose*lv(2))*(1+EFF.dogs*lv(7))*ev('turnout',1.5);
+ const a=(1+.1*val('investors'))*allMult()*(1+coalition())*(1+.03*building(7)+.2*manager(4))*(1+(S.trust-50)/250);
+ M.staff=a*(field('mega')?[1,3,15,150][field('mega')]||1:1)*(1+.06*building(0)+.08*manager(0)+.2*member(0)+.2*skill(1,1)+.3*(val('trait')===2))*(S.style===2?1.4:S.style===4?.85:1)*1.25**S.up.gotv*1.4**pr('parks')*1.5**pk('machine')*pathMult('staff',1.5)*(W().staff||1)*(1-EFF.goose*lv(2))*(1+EFF.dogs*lv(7))*ev('turnout',1.5);
  M.click=a*(1+.08*building(1)+.3*member(2)+.25*skill(0,1)+.35*(val('trait')===1))*(S.style===1?1.5:S.style===3?.9:1)*2**S.up.hand*2**pr('pizza')*2**pk('name')*pathMult('click',2)*(W().click||1)*(1+EFF.click*lv(1))*ev('hands',2);
  M.base=STAFF.reduce((t,x,i)=>t+teamRate(i),0)*M.staff;
  M.street=STAFF.reduce((sum,_,i)=>sum+(field('role'+i)===4?.02*teamRate(i)*M.staff:0),0);
  M.crit=.03*skill(0,2)+(S.style===4?.10:.03)+(W().crit||0)+.04*pr('swing')+EFF.crit*lv(6);
- M.auto=2*pr('nap')+2*pk('mgr');
+ M.auto=managers.reduce((sum,_,i)=>sum+manager(i),0)+2*pr('nap')+2*pk('mgr');
 }
 const vps=()=>M.base*buff('staff')*bonusRace();
 const perClick=()=>bonusRace()*(M.street+.1*M.click+.01*S.up.speech*M.base)*buff('click')*(S.race?(foe()===4?2:3)*ev('rally',1.5):1);
@@ -839,11 +863,14 @@ function answer(risky){
 }
 const lpFor=()=>S.rung>=rungs().length?12+W().lp:S.rung>=7?S.rung-5:0;
 const canEnter=k=>S.done>=WORLDS[k].need;
+const investorGain=()=>S.rung===rungs().length?3:S.rung>=7?1:0;
+const investorInfo=()=>`<p><b>Political investors · ${val('investors')}</b> (+${10*val('investors')}% permanently). Retire after 7 offices for one investor or finish the ladder for three. This restart earns ${investorGain()}.</p>`;
 function newCareer(k){
  if(!canEnter(k)||S.race||S.pending)return false;
  for(let i=0;i<S.rung;i++)S.legacy[officeKey(rungs()[i])]=1;
  S.streak=0;const former={rung:S.rung,cash:S.cash,heat:S.heat};
  const l=lpFor(),f=fresh();S.lp+=l;S.lpAll+=l;
+ S.legacy.investors=val('investors')+investorGain();
  for(const x of['votes','term','staff','training','up','rung','path','prom','pending','scan','cut','race','buffs','gold','goldIn','newsIn','story','auto'])S[x]=f[x];
  Object.assign(S,careers(),{began:S.time});S.world=k;
  inherit(former);for(let i=0;i<2*pk('donors');i++)S.staff[i]=10;
@@ -1031,14 +1058,61 @@ $('gold').onclick=()=>{const t=catchGold();if(t){toast(t);beep(1040,.25)}paint()
 
 /* Campaign tab: rows are built once and updated in place, so a click never lands on a replaced button */
 $('ups').innerHTML=UPS.map((u,i)=>`<button class="row" id="u${i}"><span class="n"></span><span><h3>${u[1]}</h3><span class="mute">${u[2]}</span></span><span class="pay"></span></button>`).join('');
-$('staff').innerHTML=STAFF.map((s,i)=>`<button class="row" id="s${i}"><span class="n"></span><span><h3>${s[0]}</h3><span class="mute"></span><span class="checkpoint"><span></span><progress max="1" aria-label="Staff milestone"></progress></span></span><span class="pay"></span></button>
+const icons=['🤝','📌','🧁','🚪','🪧','☎️','🚌','📺','📣','🛰️','🪩','⏳'];
+const megas=[['Citywide blitz',3,1e5],['National network',5,1e9],['Global broadcast',10,1e14]];
+$('mega').innerHTML=megas.map(([name,m],i)=>`<button class="row" id="boost${i}"><b>×${m}</b><b>${name}</b><span class="pay"></span></button>`).join('');
+megas.forEach(([,m,c],i)=>$('boost'+i).onclick=()=>{
+ if(field('mega')!==i||S.votes<c)return;
+ S.votes-=c;S.field.mega=i+1;calc();save();paint();toast('Staff output ×'+m);
+});
+$('tracker').onclick=()=>go('track');
+$('returnCamp').onclick=()=>go('camp');
+$('agents').onclick=()=>{if(roomOpen(0))strategy(5)};
+$('marks').innerHTML=STAFF.map(([name],i)=>`<div class="mark"><b>${icons[i]} ${name}</b><progress aria-label="${name} hires"></progress><small></small></div>`).join('');
+function paintMarks(){
+ STAFF.forEach((_,i)=>{
+  const el=$('marks').children[i],n=S.staff[i],goal=nextDouble(n),bar=el.children[1];
+  bar.max=goal;bar.value=n;
+  set(el.lastChild,n+' / '+goal+' hires · '+fmt(staffCost(i,goal-n))+' votes to ×2 · Next at '+nextDouble(goal));
+ });
+}
+const today=()=>Math.floor(Date.now()/86400000);
+const rewardDay=()=>today()===val('claimed')+1?val('days')%7+1:1;
+const reward=d=>Math.max(1,M.base)*[0,15,30,60,120,240,480,900][d];
+$('daily').onclick=()=>{
+ if(today()<=val('claimed')||S.race)return;
+ const d=rewardDay(),votes=reward(d);
+ S.legacy.days=d;S.legacy.claimed=today();gain(votes);save();paint();toast('Day '+d+' · +'+fmt(votes)+' votes');
+};
+$('rush').onclick=()=>{
+ const now=Date.now();
+ if(now<val('rushReady'))return;
+ S.legacy.rushEnd=now+30000;S.legacy.rushReady=now+300000;save();paint();
+};
+function paintExtras(){
+ const now=Date.now(),active=now<val('rushEnd'),ready=now>=val('rushReady');
+ const seconds=Math.ceil((val(active?'rushEnd':'rushReady')-now)/1000);
+ $('rush').disabled=!ready;
+ set($('rush'),ready?'Campaign Rush · ×10 for 30s':active?'Rush ×10 · '+seconds+'s':'Rush ready in '+seconds+'s');
+ const claimed=today()<=val('claimed');
+ $('daily').disabled=claimed||!!S.race;
+ set($('daily'),claimed?'Day '+val('days')+'/7 ✓ · 00:00 UTC':S.race?'Claim after election':'Day '+rewardDay()+'/7 · Claim '+fmt(reward(rewardDay()))+' votes');
+ $('agents').disabled=!roomOpen(0)||!!S.race||!!S.pending;
+ set($('agents'),roomOpen(0)?'Campaign managers · '+val('credits')+' credits →':'Campaign managers · Win 2 elections');
+ megas.forEach(([,m,c],i)=>{
+  const el=$('boost'+i),level=field('mega');
+  el.disabled=i!==level||S.votes<c;el.classList.toggle('can',!el.disabled);
+  set(el.lastChild,i<level?'Owned':(i>level?'🔒 ':'')+fmt(c));
+ });
+}
+$('staff').innerHTML=STAFF.map((s,i)=>`<button class="row" id="s${i}"><span class="badge"><span aria-hidden="true">${icons[i]}</span><b class="n"></b></span><span><h3>${s[0]}</h3><span class="mute"></span><span class="income"></span><span class="checkpoint"><span></span><progress max="1" aria-label="Staff milestone"></progress></span></span><span class="pay"></span></button>
 <button class="lead" id="lead${i}" hidden><span></span><strong></strong></button>`).join('');
 $('courses').innerHTML=STAFF.map((s,i)=>`<button class="training" id="train${i}" hidden><span><em>${s[0]}</em><b></b><small></small><progress max="1"></progress><small></small></span><strong></strong></button>
 `).join('');
-$('amt').innerHTML=[1,10,0].map(n=>`<button data-n="${n}">${n?'x'+n:'Max'}</button>`).join('');
+$('amt').innerHTML=[1,10,0,2].map(n=>`<button data-n="${n}">${n===2?'Buy Next':n?'x'+n:'Max'}</button>`).join('');
 UPS.forEach((u,i)=>$('u'+i).onclick=()=>{if(buyUp(u))beep(520,.09);paint()});
 STAFF.forEach((s,i)=>$('s'+i).onclick=()=>{const before=mile(S.staff[i]);
- if(buyStaff(i,S.amt)){
+ if(buyStaff(i,quantity(i))){
   const factor=mile(S.staff[i])/before;
   if(factor>1){toast(s[0]+' · '+S.staff[i]+' hired · ×'+factor+' milestone bonus!');beep(880,.2)}
   else beep(440,.09);
@@ -1052,13 +1126,15 @@ STAFF.forEach((s,i)=>$('lead'+i).onclick=()=>{
  save();paint();
 });
 $('amt').onclick=e=>{const b=e.target.closest('button');if(b){S.amt=+b.dataset.n;paint()}};
+const quantity=i=>S.amt===2?nextDouble(S.staff[i])-S.staff[i]:S.amt||Math.max(1,staffMax(i));
 function paintCamp(){
+ paintExtras();
  UPS.forEach((u,i)=>{const el=$('u'+i),mx=S.up[u[0]]>=u[5],c=upCost(u);set(el.children[0],String(S.up[u[0]]));set(el.children[2],mx?'Max':fmt(c));el.classList.toggle('can',!mx&&S.votes>=c);el.hidden=!S.up[u[0]]&&S.wins<2&&S.term<c*.4&&i>0});
  let shown=true;
  STAFF.forEach((s,i)=>{
-  const el=$('s'+i),own=S.staff[i],n=S.amt||Math.max(1,staffMax(i)),c=staffCost(i,n);
+  const el=$('s'+i),own=S.staff[i],n=quantity(i),c=staffCost(i,n);
   el.hidden=!shown;shown=shown&&(own>0||S.term>=s[2]*.6);
-  set(el.children[0],String(own));set(el.children[2],(n>1?n+' for ':'')+fmt(c));el.classList.toggle('can',S.votes>=c);
+  el.classList.toggle('earning',own>0);set(el.querySelector('.n'),String(own));set(el.children[2],(n>1?n+' for ':'')+fmt(c));el.classList.toggle('can',S.votes>=c);
   const rate=teamRate(i)*M.staff*buff('staff'),tier=S.training[i],button=$('train'+i);
   const display=x=>x<1?x.toFixed(2):fmt(x);
   set(el.querySelector('.mute'),own?display(rate)+' votes/sec'+(tier?' · ×'+2**tier+' trained':''):s[1]);
@@ -1167,9 +1243,9 @@ $('run').onclick=e=>{
 /* Worlds tab */
 let worldKey='';
 function paintWorld(){
- const l=lpFor(),key=[S.world,l,S.lp,S.done,!!S.race,!!S.pending,JSON.stringify(S.perk),JSON.stringify(S.fin)].join();
+ const l=lpFor(),key=[S.world,l,val('investors'),S.lp,S.done,!!S.race,!!S.pending,JSON.stringify(S.perk),JSON.stringify(S.fin)].join();
  if(key===worldKey)return;worldKey=key;
- $('world').innerHTML=atlas()+`<div class="next"><div class="big">${S.lp}</div><p><b>Legacy points</b> to spend. Every point you ever earn also adds 5% to everything${S.lpAll?`, now +${S.lpAll*5}%`:''}.</p><p class="mute">${l?`Start a new career now to bank ${l} points: +${S.lpAll*5}% becomes +${(S.lpAll+l)*5}%.`:'Win 7 offices to earn points when you start over. Reach the very top for the most.'}</p></div>
+ $('world').innerHTML=atlas()+`<div class="next">${investorInfo()}<div class="big">${S.lp}</div><p><b>Legacy points</b> to spend. Every point you ever earn also adds 5% to everything${S.lpAll?`, now +${S.lpAll*5}%`:''}.</p><p class="mute">${l?`Start a new career now to bank ${l} points: +${S.lpAll*5}% becomes +${(S.lpAll+l)*5}%.`:'Win 7 offices to earn points when you start over. Reach the very top for the most.'}</p></div>
  <div class="head"><h2>Start a new career</h2></div><div class="forks">${Object.entries(WORLDS).map(([k,w])=>`<button class="pick" data-w="${k}" ${canEnter(k)&&!S.race&&!S.pending?'':'disabled'}><h3>${w.name}</h3><span>${canEnter(k)?w.twist:`Reach the top of ${w.need===1?'the United States':w.need+' careers'} to unlock.`}</span><span class="mute">${k===S.world?'You are here. ':''}${S.fin[k]?`Finished ${S.fin[k]}x`:w.mult>1?`Elections cost ${fmt(w.mult).replace(/\.0+(?=\D|$)/,'')}x`:''}</span></button>`).join('')}</div>
  <div class="head" id="perks"><h2>Legacy perks</h2><span class="mute">Kept forever</span></div>`+PERKS.map((p,i)=>{const mx=pk(p[0])>=p[4],c=perkCost(p);return`<button class="row ${!mx&&S.lp>=c?'can':''}" data-p="${i}"><span class="n">${pk(p[0])}</span><span><h3>${p[1]}</h3><span class="mute">${p[2]}</span></span><span class="pay">${mx?'Max':c+(c===1?' point':' points')}</span></button>`}).join('');
 }
@@ -1179,7 +1255,7 @@ $('world').onclick=e=>{
  const k=b.dataset.w,q=payoff(),heir=S.rung>=7;
  if(!show(`<h2>Retire to ${WORLDS[k].name}?</h2>
  <p>Generation ${1+val('generation')} · ${S.rung} offices · ${fmt(S.term)} votes this career</p>
- <h2>Legacy dividend</h2>
+ <h2>Legacy dividend</h2>${investorInfo()}
  <div class="pay2"><div><span>Your boost now</span><b>+${q.now}%</b></div><div class="to"><span>After starting over</span><b>+${q.next}%</b></div></div>
  ${q.l?`<p>You bank <b>${q.l} legacy points</b>. They alone make everything you earn ${q.times.toFixed(2)}x as much, for good.</p>`:'<p><b>You would bank nothing yet.</b></p>'}
  ${q.tip?`<p class="mute">${q.tip}</p>`:''}
@@ -1289,7 +1365,9 @@ function paint(){
   STAFF.some((s,i)=>S.staff[i]>=trainingGoal(S.training[i])&&S.votes>=trainingCost(i))));
  $('t-run').classList.toggle('dot',!!o&&!S.race&&(!!o.fork||S.votes>=officeCost(S.rung)));
  $('t-world').classList.toggle('dot',!o||PERKS.some(p=>pk(p[0])<p[4]&&S.lp>=perkCost(p)));
- ({camp:paintCamp,shop:paintCamp,run:paintRun,world:paintWorld,rec:paintRec})[tab]();
+ $('track').hidden=tab!=='track';
+ if(tab==='track')$('t-camp').setAttribute('aria-selected','true');
+ ({track:paintMarks,camp:paintCamp,shop:paintCamp,run:paintRun,world:paintWorld,rec:paintRec})[tab]();
  paintNews();scene();
  const hs=S.race&&S.race.hit?S.race.hit.s:undefined;document.querySelectorAll('.prop').forEach(e=>e.classList.toggle('act',+e.dataset.s===hs));campaign(o);
  for(const b of $('launchpad').children){b.disabled=!!S.race||!!S.pending;b.hidden=!roomOpen(+b.dataset.room)}
@@ -1417,7 +1495,7 @@ function atlas(){
  Object.entries(pins).map(([k,[x,y,name]])=>`<button data-w="${k}" aria-label="${WORLDS[k].name}" class="${k===S.world?'current':''}" style="left:${x}%;top:${y}%" ${canEnter(k)&&!S.race&&!S.pending?'':'disabled'}>${S.fin[k]?'★':''}${name}</button>`).join('')+'</div>';
 }
 
-const rooms=['Team','HQ','Trail','Party','Dynasty'];
+const rooms=['Team','HQ','Trail','Party','Dynasty','Managers'];
 let selectedRegion=0;
 function strategy(page=0){
  if(S.race||S.pending||dlg.open)return;
@@ -1432,11 +1510,11 @@ function strategy(page=0){
   const bar=(v,max)=>`<progress value="${v}" max="${max}"></progress>`;
   const title=(name,desc)=>'<h3>'+name+'</h3><p>'+desc+'</p>';
   const f=S.field,l=S.legacy;
-  const nav=rooms.map((name,i)=>roomOpen(i)?btn(name,()=>{page=i},false,i===page?'selected':''):'').join('');
+  const nav=rooms.map((name,i)=>(i===5?roomOpen(0):roomOpen(i))?btn(name,()=>{page=i},false,i===page?'selected':''):'').join('');
   let h='';
-  if(page===0){
+  if(page===5){
    const active=managers.filter((_,i)=>manager(i)).length;
-   h=title('Campaign managers · '+active+'/2',val('credits')+' recruitment credits. Earn one per new office this career. Managers and levels carry over. Effects are per level.');
+   h=title('Campaign managers · '+active+'/2',val('credits')+' recruitment credits. Earn one per new office this career. Each equipped level adds one automatic click per second plus the listed bonus. Managers and levels carry over.');
    managers.forEach(([name,rarity,bonus],i)=>{
     const rank=val('m'+i),price=i+1+rank;
     h+='<div class="unit"><b>'+name+' · '+rarity+'</b><small>'+bonus+' · Level '+rank+'/3</small><div class="tools">';
@@ -1444,6 +1522,9 @@ function strategy(page=0){
     if(rank<3)h+=btn((rank?'Train':'Recruit')+' · '+price+' cr',()=>{l.credits-=price;l['m'+i]=rank+1;if(!rank&&active<2)l['active'+i]=1},val('credits')<price);
     h+='</div></div>';
    });
+  }
+  if(page===0){
+   h+=btn('Campaign managers →',()=>{page=5});
    h+=title('Specializations','At 50 hires choose one role per team for this career. Pair neighboring teams at 25 each for +15% to both.');
    STAFF.forEach(([name],i)=>{
     const role=field('role'+i);
