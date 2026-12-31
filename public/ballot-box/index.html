@@ -87,6 +87,7 @@ ol.rungs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column-r
 .rungs li:not(.done):not(.now){color:var(--mute)}
 .scan{background:#fff0d6;border-radius:12px;padding:14px;margin:10px 0}
 .scan>div:first-child{display:flex;justify-content:space-between;gap:10px}
+.scan .eff{font-weight:700;margin-top:4px}.scan .up{color:#176451}.scan .down{color:#a8201f}
 .scan .lv{white-space:nowrap}.scan .btns button{flex:1 1 150px;background:#fff;font-size:15px}
 .alt:disabled{border-color:var(--line);color:var(--mute)}
 .follow{background:#fff0d6;border-radius:10px;padding:12px;margin-top:12px}
@@ -367,6 +368,18 @@ const SCANDALS=[
  ['Parkinggate','You parked across four spaces.','Four drivers have formed a support group.','The support group has formed a party.'],
  ['The diary','Your cousin wrote your diary for you.','Your cousin would like royalties.','Your cousin has written the sequel.'],
  ['Two good dogs','You told two different dogs they were the best dog.','Both dogs have been interviewed.','The dogs have released a joint statement.']];
+// What each scandal does, by index: [is it an upside, text for level h]. The numbers live in EFF.
+const EFF={hire:.15,click:.15,goose:.14,fine:.4,gold:.2,clock:2,crit:.03,dogs:.07};
+const pct=n=>Math.round(n*100)+'%';
+const EFFECTS=[
+ [0,h=>`Volunteers demand snacks: hiring costs ${pct(EFF.hire*h)} more`],
+ [1,h=>`Everyone hums along: clicks +${pct(EFF.click*h)}`],
+ [0,h=>`It scares your team: staff collect ${pct(EFF.goose*h)} less`],
+ [0,h=>`Late fees: apologies and cover-ups cost ${pct(EFF.fine*h)} more`],
+ [1,h=>`You cannot look away: golden ballots come ${pct(EFF.gold*h)} more often`],
+ [0,h=>`Voters cannot park: election night is ${EFF.clock*h} seconds shorter`],
+ [1,h=>`Readers feel they know you: +${pct(EFF.crit*h)} chance of a 10x click`],
+ [1,h=>`Dog people volunteer: staff collect ${pct(EFF.dogs*h)} more`]];
 // Election-night surprises: [headline, button, what happens if you miss it]. NIGHT matches SCANDALS by index.
 const NIGHT=[
  ['The brownie is handing out free samples for your rival!','Eat the evidence','The samples were delicious.'],
@@ -620,13 +633,14 @@ function train(i){
  if(!Number.isFinite(cost)||S.staff[i]<trainingGoal(tier)||S.votes<cost)return false;
  S.votes-=cost;S.training[i]++;calc();return true;
 }
+const lv=i=>S.scan.find(x=>x.i===i)?.h||0; // level of scandal i, 0 if not open
 function calc(){ // cached multipliers, refreshed whenever state changes
  const a=allMult()*(1+coalition())*(1+.03*building(7)+.2*manager(4))*(1+(S.trust-50)/250);
- M.staff=a*(1+.06*building(0)+.08*manager(0)+.2*member(0)+.2*skill(1,1)+.3*(val('trait')===2))*(S.style===2?1.4:S.style===4?.85:1)*1.25**S.up.gotv*1.4**pr('parks')*1.5**pk('machine')*pathMult('staff',1.5)*(W().staff||1);
- M.click=a*(1+.08*building(1)+.3*member(2)+.25*skill(0,1)+.35*(val('trait')===1))*(S.style===1?1.5:S.style===3?.9:1)*2**S.up.hand*2**pr('pizza')*2**pk('name')*pathMult('click',2)*(W().click||1)*1.25**S.scan.filter(x=>x.h>=3).length;
+ M.staff=a*(1+.06*building(0)+.08*manager(0)+.2*member(0)+.2*skill(1,1)+.3*(val('trait')===2))*(S.style===2?1.4:S.style===4?.85:1)*1.25**S.up.gotv*1.4**pr('parks')*1.5**pk('machine')*pathMult('staff',1.5)*(W().staff||1)*(1-EFF.goose*lv(2))*(1+EFF.dogs*lv(7));
+ M.click=a*(1+.08*building(1)+.3*member(2)+.25*skill(0,1)+.35*(val('trait')===1))*(S.style===1?1.5:S.style===3?.9:1)*2**S.up.hand*2**pr('pizza')*2**pk('name')*pathMult('click',2)*(W().click||1)*(1+EFF.click*lv(1));
  M.base=STAFF.reduce((t,x,i)=>t+teamRate(i),0)*M.staff;
  M.street=STAFF.reduce((sum,_,i)=>sum+(field('role'+i)===4?.02*teamRate(i)*M.staff:0),0);
- M.crit=.03*skill(0,2)+(S.style===4?.10:.03)+(W().crit||0)+.04*pr('swing');
+ M.crit=.03*skill(0,2)+(S.style===4?.10:.03)+(W().crit||0)+.04*pr('swing')+EFF.crit*lv(6);
  M.auto=2*pr('nap')+2*pk('mgr');
 }
 const vps=()=>M.base*buff('staff')*bonusRace();
@@ -643,7 +657,7 @@ function click(manual=true){
 const upCost=(u)=>u[3]*u[4]**S.up[u[0]];
 function buyUp(u){const c=upCost(u);if(S.votes<c||S.up[u[0]]>=u[5])return false;S.votes-=c;S.up[u[0]]++;calc();return true}
 const G=1.15;
-function staffCost(i,n){return STAFF[i][2]*(member(1)?.88:1)*.95**roleCount(2)*(skill(1,3)?.85:1)*(i>0&&S.staff[i-1]>=25?.75:1)*.88**pr('holes')*G**S.staff[i]*(G**n-1)/(G-1)}
+function staffCost(i,n){return STAFF[i][2]*(member(1)?.88:1)*.95**roleCount(2)*(skill(1,3)?.85:1)*(i>0&&S.staff[i-1]>=25?.75:1)*.88**pr('holes')*(1+EFF.hire*lv(0))*G**S.staff[i]*(G**n-1)/(G-1)}
 function staffMax(i){return Math.max(0,Math.floor(Math.log(S.votes*(G-1)/staffCost(i,1)+1)/Math.log(G)+1e-9))}
 function buyStaff(i,n){n=n||Math.max(1,staffMax(i));const c=staffCost(i,n);if(S.votes<c)return false;S.votes-=c;S.staff[i]+=n;calc();return true}
 const officeCost=k=>OFFICE_COST[k]*W().mult*(S.style===2?1.2:1);
@@ -654,7 +668,7 @@ function addScandal(){
  const free=SCANDALS.map((_,i)=>i).filter(i=>!S.scan.some(x=>x.i===i)),x={i:free[Math.floor(Math.random()*free.length)],h:1,t:0};
  S.blemish=true;S.scan.push(x);calc();on('scandal',x);return x;
 }
-const sorryCost=x=>(1-.07*building(3))*(1-.15*manager(2))*officeCost(S.rung)*(S.style===3?.05:.1)*x.h,coverCost=()=>officeCost(S.rung)*.03,coverOdds=()=>.5+.1*pk('law');
+const sorryCost=x=>(1+EFF.fine*lv(3))*(1-.07*building(3))*(1-.15*manager(2))*officeCost(S.rung)*(S.style===3?.05:.1)*x.h,coverCost=()=>(1+EFF.fine*lv(3))*officeCost(S.rung)*.03,coverOdds=()=>.5+.1*pk('law');
 const scanBusy=()=>!!S.race||!!S.pending||S.rung>=rungs().length;
 function dropScandal(x){S.scan=S.scan.filter(y=>y!==x);S.cleared++;calc()}
 function apologise(x){const c=sorryCost(x);if(scanBusy()||!S.scan.includes(x)||S.votes<c)return false;S.votes-=c;S.heat=Math.max(0,S.heat-20);dropScandal(x);return true}
@@ -668,7 +682,7 @@ const cutGain=()=>M.base*300+perClick()*100;
 function shortcut(){if(!canCut())return 0;const n=cutGain();S.cut=S.rung+1;gain(n);addScandal();return n}
 const raceLen=()=>20+5*pr('hours');
 const rivalTotal=k=>targetFactor()*officeCost(k)*.4*(foe()===2?1.15:foe()===5?1.2:1)*(W().rival||1)*.88**pr('debate')*(1+scanHurt());
-const duration=()=>Math.max(5,raceLen()+4*member(4)+3*manager(5)-(foe()===1?3:0));
+const duration=()=>Math.max(5,raceLen()+4*member(4)+3*manager(5)-(foe()===1?3:0)-EFF.clock*lv(5));
 function file(){
  const o=rungs()[S.rung],c=officeCost(S.rung);
  if(!o||o.fork||S.race||S.pending||S.votes<c)return false;
@@ -711,7 +725,7 @@ function promise(k){
  S.pending=null;S.prom[k]=pr(k)+1;calc();
  if(k==='cheque')gain(M.base*900+perClick()*300);
 }
-const goldRate=()=>(member(5)?1.5:1)*1.4**pr('statue')*1.25**pk('tie')*(W().gold||1);
+const goldRate=()=>(member(5)?1.5:1)*1.4**pr('statue')*1.25**pk('tie')*(W().gold||1)*(1+EFF.gold*lv(4));
 const addBuff=(k,m,t,n)=>{t*=1.5**pr('wifi')*(W().boost||1);S.buffs=S.buffs.filter(b=>b.n!==n);S.buffs.push({k,m,t,n})};
 function catchGold(){
  if(!S.gold)return;
@@ -957,8 +971,8 @@ function paintRun(){
   else if(o.fork)h=`<div class="next"><h2>${o.q}</h2><p>Pick a route. You can take the other one in a later career.</p><div class="forks">${o.fork.map((f,i)=>`<button class="pick" data-fork="${i}"><h3>${f.name}</h3><span>${f.of.map(x=>x[0]).join(', then ')}</span><span class="mute">${f.why}</span></button>`).join('')}</div></div>`;
   else h=`<div class="next"><p class="mute">Next election</p><h2>${o.name}</h2><p>Against ${o.rival}</p><button class="alt" data-do="trail" ${S.race?'disabled':''}>Campaign trail · visits and debate</button><p><b>${foes[foe()][0]}</b> · ${foes[foe()][1]}</p><div class="bar"><i id="fbar"></i></div><p id="fneed"></p><button class="go" id="fbtn" data-do="file"></button><p class="mute" id="fodds"></p></div>`;
   if(o){
-   h+=`<div class="head"><h2>Scandals</h2><span class="mute">${S.scan.length?`Rivals collect ${Math.round(scanHurt()*100)}% more`:'None. For now.'}</span></div><p class="mute">Each win makes every scandal a level worse, up to 3. At level 3 you are famous for it: clicks +25%.</p>`;
-   h+=S.scan.map((x,j)=>`<div class="scan"><div><h3>${SCANDALS[x.i][0]}</h3><b class="lv">Level ${x.h}</b></div><p>${SCANDALS[x.i][x.h]}</p><div class="btns"><button class="alt" data-sorry="${j}"></button><button class="alt" data-cover="${j}"></button></div></div>`).join('');
+   h+=`<div class="head"><h2>Scandals</h2><span class="mute">${S.scan.length?`Rivals collect ${Math.round(scanHurt()*100)}% more`:'None. For now.'}</span></div><p class="mute">Each win makes every scandal a level worse, up to 3. Each one also has its own effect, and some are worth keeping.</p>`;
+   h+=S.scan.map((x,j)=>`<div class="scan"><div><h3>${SCANDALS[x.i][0]}</h3><b class="lv">Level ${x.h}</b></div><p>${SCANDALS[x.i][x.h]}</p><p class="eff ${EFFECTS[x.i][0]?'up':'down'}">${EFFECTS[x.i][0]?'Upside':'Downside'}: ${EFFECTS[x.i][1](x.h)}</p><div class="btns"><button class="alt" data-sorry="${j}"></button><button class="alt" data-cover="${j}"></button></div></div>`).join('');
    h+=`<button class="row" id="cut" data-do="cut"><span class="n">!</span><span><h3>Take a shortcut</h3><span class="mute">${S.cut===S.rung+1?'Already used for this office':S.scan.length>=3?'You have all the scandals you can handle':'Votes now, a new scandal to go with them. Once per office.'}</span></span><span class="pay"></span></button>`;
   }
   h+=`<div class="head"><h2>The ladder</h2><span class="mute">Each win: everything x1.3</span></div><ol class="rungs">`+L.map((x,i)=>`<li class="${i<S.rung?'done':i===S.rung?'now':''}"><span>${x.fork?x.fork.map(f=>f.of[x.i][0]).join(' or '):x.name}</span><span class="mute">${i<S.rung?'Won':fmt(officeCost(i))}</span></li>`).join('')+'</ol>';
@@ -1036,14 +1050,14 @@ function ask(t,p,yes,fn){if(!show(`<h2></h2><p></p><div class="btns"><button cla
 function pend(){ // a won election always owes the player a promise
  if(!S.pending||dlg.open)return;
  const o=rungs()[S.rung-1];
- show(`<h2>★ Election called!</h2><p class="follow">${S.headline.replace(/[<>]/g,'')}</p><p>You are now <b>${o?o.name:'in office'}</b>. Everything you earn goes up by 30%.</p>${S.scan.length?`<p class="follow"><b>${S.scan.length>1?'Your scandals followed you':'A scandal followed you'}.</b> ${S.scan.map(x=>SCANDALS[x.i][x.h]).join(' ')} Your next rival collects ${Math.round(scanHurt()*100)}% more. Deal with it in Offices.</p>`:''}<p style="margin-top:12px">Now keep one campaign promise:</p><div class="forks">${S.pending.map(k=>`<button class="pick" data-k="${k}"><h3>${PROMISES[k][0]}</h3><span>${PROMISES[k][1]} · +10 ${blocs[Object.keys(PROMISES).indexOf(k)%7]}</span></button>`).join('')}</div>`,true);
+ show(`<h2>★ Election called!</h2><p class="follow">${S.headline.replace(/[<>]/g,'')}</p><p>You are now <b>${o?o.name:'in office'}</b>. Everything you earn goes up by 30%.</p>${S.scan.length?`<p class="follow"><b>${S.scan.length>1?'Your scandals followed you':'A scandal followed you'}.</b> <br>${S.scan.map(x=>SCANDALS[x.i][x.h]+' <b>'+EFFECTS[x.i][1](x.h).split(': ')[1].replace(/^./,c=>c.toUpperCase())+'.</b>').join('<br>')}<br>Your next rival collects ${Math.round(scanHurt()*100)}% more. Deal with it in Offices.</p>`:''}<p style="margin-top:12px">Now keep one campaign promise:</p><div class="forks">${S.pending.map(k=>`<button class="pick" data-k="${k}"><h3>${PROMISES[k][0]}</h3><span>${PROMISES[k][1]} · +10 ${blocs[Object.keys(PROMISES).indexOf(k)%7]}</span></button>`).join('')}</div>`,true);
  dlg.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{promise(b.dataset.k);dlg.close();save();paint()});
 }
 on=(ev,d)=>{
  if(ev==='surprise')beep(240,.35,'sawtooth');
  if(ev==='handled'){toast('Handled! Voters are impressed.');beep(900,.2)}
  if(ev==='missed'){toast(nightText(d)[2]+' Your rival surges '+Math.round(SURGE*d.h*100)+'%.');beep(150,.4,'sawtooth')}
- if(ev==='scandal'){toast('Scandal! '+SCANDALS[d.i][1]);beep(200,.3,'sawtooth')}
+ if(ev==='scandal'){toast('Scandal! '+SCANDALS[d.i][1]+' '+EFFECTS[d.i][1](d.h)+'.');beep(200,.3,'sawtooth')}
  if(ev==='runoff'){toast('No majority yet. It goes to a runoff!');beep(620,.3)}
  if(ev==='ach')toast('Achievement: '+d[1]);
  if(ev==='lost'){show('<h2>Concession speech</h2><p>'+S.headline+'. Half the filing fee was refunded. Hire staff or improve your pitch.</p><button class="go" onclick="dlg.close()">Regroup</button>');toast('You lost to '+d.rival+'. Half your votes came back. Build up and run again.');beep(160,.4,'sawtooth')}
