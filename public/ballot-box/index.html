@@ -205,6 +205,15 @@ dialog .forks{margin-top:14px}
 #strategy input,#strategy select{width:100%;font:inherit;border:1px solid #b9c2d6;padding:9px;border-radius:8px}
 #strategy .banner{padding:12px;color:white;border-radius:10px;overflow-wrap:anywhere}
 #buffs{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.checkpoint{display:block;font-size:12px;font-weight:750;color:var(--hud);margin-top:5px}
+.checkpoint progress{display:block;width:100%;height:7px;accent-color:var(--hud);margin-top:3px}
+.row.close .checkpoint progress{accent-color:#d58400}
+.row.close .checkpoint{color:#914900}
+.mast{font:900 24px Georgia,serif;border-block:3px double currentColor;padding:5px 0;text-align:center;margin:8px 0}
+#desk{background:#14183a;color:white;padding:10px 12px;border-radius:9px;margin:8px 0;font-weight:700}
+#desk b{color:#ffce53}
+@media(prefers-reduced-motion:no-preference){#calls span.ahead,#calls span.behind{animation:declare .32s ease-out}
+@keyframes declare{from{transform:scale(.75);opacity:.4}}}
 </style>
 </head>
 <body>
@@ -249,7 +258,7 @@ dialog .forks{margin-top:14px}
  <div id="brief"><button id="hq"></button><button id="target"><strong id="office"></strong><span id="opponent"></span><span class="bar"><i id="meter"></i></span><b id="filing"></b></button><div id="mission"></div></div>
         <div id="launchpad"><button data-room="0">Team</button><button data-room="1">Build</button><button data-room="2">Trail</button><button data-room="3">Party</button><button data-room="4">Dynasty</button></div><div id="event" hidden><div><b></b><span></span></div><p></p><div class="bar"><i></i></div><p></p></div><p class="mute" id="soon"></p><div class="head"><h2>Your pitch</h2></div><div id="ups"></div>
         <div class="head"><h2>Campaign staff</h2><div class="seg" id="amt"></div></div>
-        <p class="mute">Buy ×2 upgrades at 25, 50, 100 and every 100 hires after that. Free doubles still apply at 10, 25, 50 and every 100.</p>
+        <p class="mute">Hire staff to earn votes while away. Reach each marker for a free double. Training stacks with it.</p>
         <div id="staff"></div>
       </section>
       <section id="run" hidden></section>
@@ -346,7 +355,7 @@ const WORLDS={
      {name:'The alien embassy',why:'First contact, first handshake. Each office gives clicks x2.',b:'click',of:[['Ambassador to the Blorp','Blorp'],['Honorary Blorp','Blorp Junior']]}]},
    ['President of the Solar System','The Sun, a strong incumbent'],['Leader of the Universe','Entropy']]}
 };
-const STAFF=[['Best friend','Tells everyone at lunch',1,.06],['Hallway posters','Glitter glue and big dreams',17,.45],['Bake sale','One brownie, one vote',2.7e2,3.2],['Door knockers','Good shoes, great smiles',4.1e3,20],['Yard signs','Every lawn on the street',6.5e4,120],['Phone bank','Sorry to bother you at dinner',1.1e6,750],['Campaign bus','Your face, forty feet long',2e7,5200],['TV ads','You, walking in a wheat field',3.8e8,3.8e4],['Stadium rally','Confetti cannons included',7.4e9,2.8e5],['Polling satellite','Knows how the weather votes',1.4e11,2.1e6],['Hologram of you','Shaking a million hands at once',2.9e12,1.6e7],['Time-travel canvassers','They already asked your grandparents',6.1e13,1.3e8]];
+const STAFF=[['Best friend','Tells everyone at lunch',1,.06],['Hallway posters','Glitter glue and big dreams',17,.55],['Bake sale','One brownie, one vote',2.7e2,4],['Door knockers','Good shoes, great smiles',4.1e3,25],['Yard signs','Every lawn on the street',6.5e4,120],['Phone bank','Sorry to bother you at dinner',1.1e6,750],['Campaign bus','Your face, forty feet long',2e7,5200],['TV ads','You, walking in a wheat field',3.8e8,3.8e4],['Stadium rally','Confetti cannons included',7.4e9,2.8e5],['Polling satellite','Knows how the weather votes',1.4e11,2.1e6],['Hologram of you','Shaking a million hands at once',2.9e12,1.6e7],['Time-travel canvassers','They already asked your grandparents',6.1e13,1.3e8]];
 const UPS=[['hand','Firmer handshake','Clicks x2',1.5,6,60],['speech','Stump speech','Clicks also earn +1% of your votes per second',400,25,12],['gotv','Get out the vote','All staff +25%',150,13,60]];
 const OFFICE_COST=[15,200,2500,3.3e4,4.3e5,5.6e6,7.2e7,9.4e8,1.2e10,1.6e11,2.1e12,2.7e13];
 const PROMISES={pizza:['Pizza Fridays','Clicks x2'],parks:['A park on every block','Staff collect 40% more'],holes:['Fix every pothole','Staff cost 12% less'],nap:['Citywide nap time','+2 automatic clicks per second'],statue:['Tasteful gold statue of you','Golden ballots come 40% more often'],debate:['Debate anyone, anywhere','Rivals collect 12% fewer votes'],swing:['Listen to swing voters','+4% chance of a 10x click'],cheque:['Stimulus cheques','15 minutes of votes, right now'],hours:['Longer polling hours','Election night lasts 5 seconds more'],wifi:['Free wifi on buses','Boosts last 50% longer']};
@@ -456,10 +465,21 @@ const trophies=[
  ['Speedrunner','Finish within 30 minutes of play'],
  ['Dynasty','Finish five careers']
 ];
+const officeKey=o=>'office:'+S.world+':'+o.name;
 function result(won,r,o){
  const margin=fmt(Math.abs(r.you-r.them));
  S.headline=(won?'Elected ':'Lost race for ')+o.name+' • '+margin+' votes '+(won?'over':'short of')+' target';
- if(!won){S.defeats++;return}
+ const gap=Math.round(10000*Math.abs(r.you-r.them)/r.them);
+ if(!won){
+  S.legacy.closestLoss=Math.min(val('closestLoss')||10001,gap+1);
+  addBuff('staff',2,45,'Sympathy surge');
+  S.defeats++;return
+ }
+ const elapsed=Math.max(1,Math.ceil(S.time-S.began));
+ S.legacy.fastWin=Math.min(val('fastWin')||elapsed,elapsed);
+ S.legacy.bestMargin=Math.max(val('bestMargin'),gap);
+ S.legacy[officeKey(o)]=1;
+ if(S.rung+1===rungs().length)S.legacy.fastCareer=Math.min(val('fastCareer')||elapsed,elapsed);
  const finished=S.rung+1===rungs().length;
  [!r.manual,S.scan.length===3,S.defeats>=5,finished&&!S.blemish,finished&&S.time-S.began<=1800,finished&&S.done>=4].forEach((ok,i)=>{
    if(ok&&!(S.medals&(1<<i))){S.medals|=1<<i;S.lp++;S.lpAll++}
@@ -632,7 +652,7 @@ function scheduleNews(){
  return i>=0&&NEWS[i]?i:Math.floor(Math.random()*NEWS.length);
 }
 
-const paired=i=>S.staff[i]>=25&&S.staff[i^1]>=25;
+const paired=(i,count=S.staff[i])=>count>=25&&S.staff[i^1]>=25;
 const fresh=()=>({field:{},legacy:{},...careers(),partyName:'',motto:'',heirName:'',candidate:'Rookie',face:0,medals:0,ver:1,votes:0,term:0,life:0,clicks:0,staff:STAFF.map(()=>0),training:STAFF.map(()=>0),up:{hand:0,speech:0,gotv:0},world:'usa',rung:0,path:{},prom:{},pending:null,scan:[],cut:0,cleared:0,teflon:0,handled:0,evWeek:0,evBase:0,evDone:false,evWins:0,race:null,buffs:[],gold:null,goldIn:45,newsIn:70,story:null,lp:0,lpAll:0,perk:{},done:0,fin:{},wins:0,losses:0,golds:0,news:0,ach:{},auto:0,time:0,last:Date.now(),amt:1,sound:false});
 let S=fresh();
 const W=()=>WORLDS[S.world],pr=k=>S.prom[k]||0,pk=k=>S.perk[k]||0;
@@ -653,10 +673,10 @@ const buff=k=>S.buffs.reduce((a,b)=>b.k===k||b.k==='all'?a*b.m:a,1);
 const allMult=()=>1.3**S.rung*(1+.05*S.lpAll)*(1+.02*Object.keys(S.ach).length);
 const mile=n=>2**([10,25,50,...(W().miles||[])].filter(x=>n>=x).length+Math.floor(n/100));
 let M={};
-function teamRate(i){
- const count=S.staff[i];
+const nextDouble=n=>Math.min(...[10,25,50,...(W().miles||[]),100*(1+Math.floor(n/100))].filter(x=>x>n));
+function teamRate(i,count=S.staff[i]){
  const allies=S.staff.filter((n,j)=>j!==i&&n>=100).length;
- return count*STAFF[i][3]*mile(count)*2**S.training[i]*(1+.05*allies)*(paired(i)?1.15:1)*(field("role"+i)===1?3:1);
+ return count*STAFF[i][3]*mile(count)*2**S.training[i]*(1+.05*allies)*(paired(i,count)?1.15:1)*(field("role"+i)===1?3:1);
 }
 // Fixed price proportional to the next few hires at the unlock point.
 function trainingCost(i){return Math.ceil(3*STAFF[i][2]*G**trainingGoal(S.training[i]))}
@@ -780,6 +800,7 @@ function catchGold(){
  }
  if(S.rung>=3&&Math.random()<.15){S.cash+=75;return 'Surprise donation! +$75'}
  const r=Math.random();
+ if(r<.12&&M.base>0){addBuff('staff',5,30,'Celebrity endorsement');return 'Celebrity endorsement! Staff ×5'}
  if(r<.4){addBuff('all',5,20,'Surge');return'Surge in the polls! Everything x5'}
  if(r<.7){addBuff('click',12,12,'Frenzy');return'Handshake frenzy! Clicks x12'}
  const n=M.base*240+perClick()*50;gain(n);return'Mail-in bundle! +'+fmt(n)+' votes';
@@ -801,6 +822,7 @@ const lpFor=()=>S.rung>=rungs().length?12+W().lp:S.rung>=7?S.rung-5:0;
 const canEnter=k=>S.done>=WORLDS[k].need;
 function newCareer(k){
  if(!canEnter(k)||S.race||S.pending)return false;
+ for(let i=0;i<S.rung;i++)S.legacy[officeKey(rungs()[i])]=1;
  S.streak=0;const former={rung:S.rung,cash:S.cash,heat:S.heat};
  const l=lpFor(),f=fresh();S.lp+=l;S.lpAll+=l;
  for(const x of['votes','term','staff','training','up','rung','path','prom','pending','scan','cut','race','buffs','gold','goldIn','newsIn','story','auto'])S[x]=f[x];
@@ -948,7 +970,7 @@ const SKIN=['#f2c9a1','#8d5a3b','#d79b6c','#5d3a28','#e8b48a'];
 const rnd=i=>{const x=Math.sin(i*127.1+3.7)*43758.5;return x-Math.floor(x)};
 let sceneKey='';
 function scene(){
- const n=S.staff.reduce((a,b)=>a+b),geese=ev('goose',2)===2,crowd=Math.min(34,Math.ceil(Math.sqrt(n)*2.2)),tier=S.rung<4?0:S.rung<8?1:2,space=S.rung>=11,key=[S.world,tier,space,crowd,JSON.stringify(S.scan),geese].join();
+ const n=S.staff.reduce((a,b)=>a+b),geese=ev('goose',2)===2,crowd=Math.min(34,Math.ceil(Math.sqrt(n)*2.2)),tier=S.rung<4?0:S.rung<8?1:2,space=S.rung>=11,key=[S.world,S.rung,tier,space,crowd,JSON.stringify(S.scan),geese].join();
  if(key===sceneKey)return;sceneKey=key;
  const c=W().c,night=space?['#0d1240','#5a3f86']:c.sky;
  for(const[k,v]of[['hud',c.hud],['acc',c.acc],['onacc',c.on],['tint',c.tint]])document.documentElement.style.setProperty('--'+k,v);
@@ -956,6 +978,14 @@ function scene(){
  if(space)h+=rep(50,i=>C(rnd(i)*600,rnd(i+99)*480,1+rnd(i+7)*2,'#fff'))+C(300,350,238,'#2d7fd6')+P('M110 240q60 -60 120 -70q50 30 20 70q-60 20 -50 70q-40 30 -90 -10zM330 150q90 -10 150 70q40 60 40 110q-60 10 -90 -40q-70 0 -100 -60z','#55b26a')+P('M400 134a238 238 0 0 1 0 432a300 300 0 0 0 0 -432z','#14183a','opacity=".3"');
  else h+=C(110,250,46,'#fff','opacity=".85"')+rep(3,i=>{const x=[330,30,430][i],y=[170,360,310][i];return P(`M${x} ${y}q4 -26 34 -24q14 -26 44 -14q30 -8 36 18q26 0 26 20z`,'#fff','opacity=".75"')});
  h+=P('M0 520q90 -60 200 -26t210 -14t190 10v90H0z',c.g2,'opacity=".55"')+MARK[W().marks[tier]](c)+P('M0 556q300 -18 600 0v244H0z',c.ground)+P('M0 640q300 -40 600 0v160H0z',c.g2)+P('M262 556h76l110 244H152z',c.wall,'opacity=".55"');
+ // Add another campaign pennant for every office won.
+ if(S.rung){
+  h+=P('M0 207Q300 337 600 207','none','stroke="#14183a" stroke-width="3"');
+  for(let i=0;i<S.rung;i++){
+   const t=(i%2?12-Math.floor(i/2):1+Math.floor(i/2))/13,x=t*600,y=207+260*t*(1-t);
+   h+=P(`M${x-16} ${y}h32l-16 41z`,[c.hud,c.acc,'#ffcb34'][i%3],'stroke="white" stroke-width="2"')+C(x,y+12,4,'white');
+  }
+ }
  const ppl=[];for(let i=0;i<crowd;i++){const side=i%2,row=i%3;ppl.push({x:side?395+rnd(i+20)*195:10+rnd(i+20)*195,y:615+row*52+rnd(i)*18,i})}
  ppl.sort((a,b)=>a.y-b.y);
  const shirt=[c.hud,c.acc,'#fff','#ffb400',c.roof];
@@ -982,12 +1012,18 @@ $('gold').onclick=()=>{const t=catchGold();if(t){toast(t);beep(1040,.25)}paint()
 
 /* Campaign tab: rows are built once and updated in place, so a click never lands on a replaced button */
 $('ups').innerHTML=UPS.map((u,i)=>`<button class="row" id="u${i}"><span class="n"></span><span><h3>${u[1]}</h3><span class="mute">${u[2]}</span></span><span class="pay"></span></button>`).join('');
-$('staff').innerHTML=STAFF.map((s,i)=>`<button class="row" id="s${i}"><span class="n"></span><span><h3>${s[0]}</h3><span class="mute"></span></span><span class="pay"></span></button>
+$('staff').innerHTML=STAFF.map((s,i)=>`<button class="row" id="s${i}"><span class="n"></span><span><h3>${s[0]}</h3><span class="mute"></span><span class="checkpoint"><span></span><progress max="1" aria-label="Staff milestone"></progress></span></span><span class="pay"></span></button>
 <button class="training" id="train${i}" hidden><span><b></b><small></small><progress max="1"></progress><small></small></span><strong></strong></button>
 <button class="lead" id="lead${i}" hidden><span></span><strong></strong></button>`).join('');
 $('amt').innerHTML=[1,10,0].map(n=>`<button data-n="${n}">${n?'x'+n:'Max'}</button>`).join('');
 UPS.forEach((u,i)=>$('u'+i).onclick=()=>{if(buyUp(u))beep(520,.09);paint()});
-STAFF.forEach((s,i)=>$('s'+i).onclick=()=>{if(buyStaff(i,S.amt))beep(440,.09);paint()});
+STAFF.forEach((s,i)=>$('s'+i).onclick=()=>{const before=mile(S.staff[i]);
+ if(buyStaff(i,S.amt)){
+  const factor=mile(S.staff[i])/before;
+  if(factor>1){toast(s[0]+' · '+S.staff[i]+' hired · ×'+factor+' milestone bonus!');beep(880,.2)}
+  else beep(440,.09);
+ }
+ paint()});
 STAFF.forEach((s,i)=>$('train'+i).onclick=()=>{
  if(train(i)){beep(780,.12);toast(s[0]+' upgraded · ×'+2**S.training[i]);save();paint()}
 });
@@ -1006,6 +1042,15 @@ function paintCamp(){
   const rate=teamRate(i)*M.staff*buff('staff'),tier=S.training[i],button=$('train'+i);
   const display=x=>x<1?x.toFixed(2):fmt(x);
   set(el.querySelector('.mute'),own?display(rate)+' votes/sec'+(tier?' · ×'+2**tier+' trained':''):s[1]);
+  const checkpoint=el.querySelector('.checkpoint'),goalCount=nextDouble(own);
+  checkpoint.hidden=!own;
+  if(own){
+   const future=teamRate(i,goalCount)*M.staff*buff('staff');
+   set(checkpoint.firstChild,goalCount-own+' to ×2 · '+display(future)+'/sec at '+goalCount);
+   checkpoint.lastChild.value=own/goalCount;
+   checkpoint.lastChild.setAttribute('aria-label',s[0]+' '+own+' of '+goalCount);
+   el.classList.toggle('close',goalCount-own<=2);
+  }
   const boss=$('lead'+i),L=field('lead'+i);
   boss.hidden=el.hidden||!(L||own>=LEAD_AT);
   if(!boss.hidden){
@@ -1033,13 +1078,19 @@ let runKey='';
 function mapReturns(r){
  const areas=districts(),total=areas.length;
  if(!$('calls')){
-  $('run').innerHTML='<h2>Election night</h2><p id="callText"></p><div id="calls" class="'+(national()?'nation':'')+'">'+areas.map((name,i)=>{
+  $('run').innerHTML='<h2>Election night</h2><div id="desk"></div><p id="callText"></p><div id="calls" class="'+(national()?'nation':'')+'">'+areas.map((name,i)=>{
    const t=stateTiles[i],pos=national()?'grid-column:'+(parseInt(t[2],12)+1)+';grid-row:'+(+t[3]+1):'';
    return '<span style="'+pos+'">'+name+'</span>';
   }).join('')+'</div><p class="mute">Gold means you lead. Navy means your rival leads. Projections follow your pace and local support. Reach the vote target to win.</p>';
   body.scrollTop=0;
  }
  const count=Math.floor(total*Math.min(1,r.second?1:r.t/r.dur));
+ const remaining=Math.max(0,r.dur-r.t),gap=Math.max(0,r.them-r.you);
+ const need=remaining>0?gap/remaining:0;
+ const desk=$('desk');
+ const outlook=r.hit?'Breaking news':!gap?'Target reached':!remaining?'Counting final votes':vps()>=need?'Staff on track':'Rally needed';
+ const report='<b>'+outlook+'</b> · '+fmt(gap)+' votes to win'+(gap&&remaining?' · Need '+fmt(need)+'/sec':'');
+ if(desk.innerHTML!==report)desk.innerHTML=report;
  const pace=Math.max(-12,Math.min(12,25*(r.you/r.them-(r.second?1:r.t/r.dur))));
  let lead=0,reported=0;
  Array.from($('calls').children).forEach((tile,i)=>{
@@ -1106,7 +1157,9 @@ $('world').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.p){if(buyPerk(PERKS[b.dataset.p]))beep(660,.12);return paint()}
  const k=b.dataset.w,q=payoff(),heir=S.rung>=7;
- if(!show(`<h2>Start over in ${WORLDS[k].name}?</h2>
+ if(!show(`<h2>Retire to ${WORLDS[k].name}?</h2>
+ <p>Generation ${1+val('generation')} · ${S.rung} offices · ${fmt(S.term)} votes this career</p>
+ <h2>Legacy dividend</h2>
  <div class="pay2"><div><span>Your boost now</span><b>+${q.now}%</b></div><div class="to"><span>After starting over</span><b>+${q.next}%</b></div></div>
  ${q.l?`<p>You bank <b>${q.l} legacy points</b>. They alone make everything you earn ${q.times.toFixed(2)}x as much, for good.</p>`:'<p><b>You would bank nothing yet.</b></p>'}
  ${q.tip?`<p class="mute">${q.tip}</p>`:''}
@@ -1123,9 +1176,19 @@ $('world').onclick=e=>{
 /* Records tab */
 let recKey='';
 function paintRec(){
- const key=[Object.keys(S.ach).length,S.sound,S.staff.join(),S.done].join();
+ const key=[Object.keys(S.ach).length,S.sound,S.staff.join(),S.done,S.wins,S.losses,S.world].join();
  if(key!==recKey){recKey=key;
-  $('rec').innerHTML=`<div class="head"><h2>Career record</h2></div><div class="stats" id="stats"></div><div class="head"><h2>Achievements</h2><span class="mute">${Object.keys(S.ach).length}/${ACH.length} · +2% each</span></div><div class="ach">${ACH.map(a=>`<div class="${S.ach[a[0]]?'got':''}"><b>${a[1]}</b>${a[2]}${a[4]&&!S.ach[a[0]]?'<progress style="display:block;width:100%" max="1" value="'+a[4](S)+'"></progress>':''}</div>`).join('')}</div><div class="head"><h2>Save and settings</h2></div><p class="mute">The game saves itself in this browser. To move it to another device, copy the save code and load it there.</p><textarea id="code" aria-label="Save code" placeholder="Paste a save code here"></textarea><div class="btns"><button class="alt" data-do="copy">Copy save code</button><button class="alt" data-do="load">Load save code</button><button class="alt" data-do="sound">Sound: ${S.sound?'on':'off'}</button><button class="alt" data-do="wipe">Erase everything</button></div>`}
+  $('rec').innerHTML=`<div class="head"><h2>Career record</h2></div><div class="stats" id="stats"></div><div class="mast">Presidential Museum</div>
+  <div class="stats">${[
+   [1+val('generation'),'generation'],[val('fastWin')?val('fastWin')+'s':'—','fastest first win'],
+   [val('fastCareer')?ago(val('fastCareer')):'—','fastest full career'],
+   [val('closestLoss')?((val('closestLoss')-1)/100)+'%':'—','closest loss below target'],
+   [val('fastWin')?val('bestMargin')/100+'%':'—','most above target'],
+   [S.cleared,'scandals cleared']
+  ].map(([v,k])=>`<div><b>${v}</b>${k}</div>`).join('')}</div>
+  <p class="mute">Race records begin with this update. Stars mark offices held in ${W().name} across careers.</p>
+  <div class="ach">${rungs().map((o,i)=>`<div class="${i<S.rung||val(officeKey(o))?'got':''}">${i<S.rung||val(officeKey(o))?'★':'☆'} ${o.name||'Route undecided'}</div>`).join('')}</div>
+  <div class="head"><h2>Achievements</h2><span class="mute">${Object.keys(S.ach).length}/${ACH.length} · +2% each</span></div><div class="ach">${ACH.map(a=>`<div class="${S.ach[a[0]]?'got':''}"><b>${a[1]}</b>${a[2]}${a[4]&&!S.ach[a[0]]?'<progress style="display:block;width:100%" max="1" value="'+a[4](S)+'"></progress>':''}</div>`).join('')}</div><div class="head"><h2>Save and settings</h2></div><p class="mute">The game saves itself in this browser. To move it to another device, copy the save code and load it there.</p><textarea id="code" aria-label="Save code" placeholder="Paste a save code here"></textarea><div class="btns"><button class="alt" data-do="copy">Copy save code</button><button class="alt" data-do="load">Load save code</button><button class="alt" data-do="sound">Sound: ${S.sound?'on':'off'}</button><button class="alt" data-do="wipe">Erase everything</button></div>`}
  const t=Math.floor(S.time/60),h=[[fmt(S.life),'votes, all time'],[S.clicks.toLocaleString(),'clicks'],[S.wins,'elections won'],[S.losses,'elections lost'],[S.done,'careers finished'],[S.evWins,'weekly goals done'],[t<60?t+'m':Math.floor(t/60)+'h '+t%60+'m','time played']].map(x=>`<div><b>${x[0]}</b>${x[1]}</div>`).join('');
  if($('stats').innerHTML!==h)$('stats').innerHTML=h;
 }
@@ -1161,7 +1224,7 @@ on=(ev,d)=>{
  if(ev==='scandal'){toast('Scandal! '+SCANDALS[d.i][1]+' '+EFFECTS[d.i][1](d.h)+'.');beep(200,.3,'sawtooth')}
  if(ev==='runoff'){toast('No majority yet. It goes to a runoff!');beep(620,.3)}
  if(ev==='ach')toast('Achievement: '+d[1]);
- if(ev==='lost'){show('<h2>Concession speech</h2><p>'+S.headline+'. Half the filing fee was refunded. Hire staff or improve your pitch.</p><button class="go" onclick="dlg.close()">Regroup</button>');toast('You lost to '+d.rival+'. Half your votes came back. Build up and run again.');beep(160,.4,'sawtooth')}
+ if(ev==='lost'){show('<h2>Concession speech</h2><p>'+S.headline+'. Half the filing fee was refunded. Sympathy surge doubles staff output for 45 seconds of play.</p><button class="go" onclick="dlg.close()">Regroup</button>');toast('You lost to '+d.rival+'. Half your votes came back. Build up and run again.');beep(160,.4,'sawtooth')}
  if(ev==='won'){celebrate();beep(784,.4);save();
   if(S.pending)setTimeout(pend,350);
   else{ if(dlg.open)dlg.close();show(`<h2>${d.name}!</h2><p>You started with a tenth of a vote. Now you have beaten ${d.rival} and there is nobody left to run against. In this world, anyway.</p><p style="margin-top:10px">Starting over in a new world banks <b>${lpFor()} legacy points</b> for permanent perks.</p><div class="btns"><button class="go" id="yes">See the other worlds</button><button class="alt" id="no">Enjoy the view</button></div>`);
@@ -1223,6 +1286,15 @@ function paint(){
 const portraits=['🧑🏽‍💼','👩🏻‍💼','👨🏿‍💼','👩🏾‍💼','🧑🏻‍🚀','🐶'];
 const jobs=['Organize a school fair','Rewrite the lunch policy','Set the education budget','Negotiate a teacher contract','Approve a housing plan','Coordinate flood relief','Hold a public hearing','Fund emergency shelters','Draft a privacy bill','Negotiate a coalition','Sign an executive order','Welcome alien ambassadors'];
 const goals=['Cast 10 ballots','Recruit a best friend','Upgrade your handshake','Win your first election'];
+function wireStory(){
+ const stories=['Pollster interviews cousins, predicts landslide','Campaign promises shorter Mondays'];
+ if(S.staff[0]>=10)stories.push('Candidate insists all '+S.staff[0]+' best friends are equally close');
+ if(S.staff[1]>=10)stories.push('Glitter shortage blamed on '+S.staff[1]+' hallway posters');
+ if(S.scan.length)stories.push('Press secretary requests a quieter news cycle');
+ if(S.life>8e9)stories.push('Ballot count passes world population, auditors request bigger calculator');
+ if(S.rung>=10)stories.push('Moon asks for its own polling station');
+ return stories[Math.floor(S.time/18)%stories.length];
+}
 const ticker=document.createElement('div');
 ticker.id='ticker';ticker.append(document.createElement('span'));$('panel').append(ticker);
 const bulletin=['The lunch monitors endorse you','A debate clip goes viral','Your opponent bought a jet ski','The local paper backs you'];
@@ -1237,7 +1309,7 @@ function campaign(o){
  set($('hq'),(portraits[S.face]||portraits[0])+' '+S.candidate+' • '+styles[S.style][0]+'  ·  Campaign HQ →');
  $('hq').disabled=!!r;
  set($('mission'),next<0?'Approval '+S.trust+'%  ·  '+(S.rung>=3?'$'+S.cash+'  ·  ':'')+(S.duty?'Duty complete':'Office duty available in HQ'):'★ '+goals[next]+'  ·  +'+[.5,1,2,10][next]+' votes');
- set(ticker.firstChild,'★  CAMPAIGN WIRE    /    '+S.headline+'    /    '+S.candidate+(S.partyName?' • '+S.partyName:'')+'  •  '+S.wins+' career wins');
+ set(ticker.firstChild,'★  CAMPAIGN WIRE    /    '+S.headline+'    /    '+wireStory()+'    /    '+S.candidate+(S.partyName?' • '+S.partyName:'')+'  •  '+S.wins+' career wins');
  const crowd=Math.min(12,S.rung+Math.floor(Math.log2(S.staff[0]+1)));
  if($('support').childElementCount!==crowd)$('support').innerHTML=Array.from({length:crowd},(_,i)=>'<span style="animation-delay:-'+i*.21+'s">'+['🙌','👏','📣'][i%3]+'</span>').join('');
  const c=o?officeCost(S.rung):0;
@@ -1251,8 +1323,8 @@ function campaign(o){
   board.insertAdjacentHTML('beforeend','<div id="returns" aria-hidden="true">'+('<i></i>'.repeat(10))+'</div><div id="projection"></div><button id="dispatch" hidden></button>');
   $('dispatch').onclick=()=>{if(S.race!==r||r.used)return;r.used=true;gain(.08*r.them);paint()};
  }
- const counted=Math.min(10,Math.floor(r.t/r.dur*10)),share=Math.round(100*r.you/(r.you+rivalNow(r)||1));
- set($('projection'),counted+'/10 precincts • '+share+'% live • '+(r.you>=r.them*r.t/r.dur?'On pace':'Behind pace'));
+ const counted=r.second?10:Math.min(10,Math.floor(r.t/r.dur*10)),share=Math.round(100*r.you/(r.you+rivalNow(r)||1));
+ set($('projection'),counted+'/10 precincts • '+share+'% live • '+(r.you>=rivalNow(r)?'Leading':'Trailing'));
  for(const [i,el] of Array.from($('returns').children).entries()){
   if(i>=counted)el.style.background='';
   else if(!el.style.background)el.style.background=share>=50?'#ffcb34':'#adb7ef';
@@ -1450,7 +1522,11 @@ function welcome(sec){
  const best=STAFF.map((s,i)=>[teamRate(i),s[0]]).sort((a,b)=>b[0]-a[0])[0],pick=a=>a[Math.floor(Math.random()*a.length)];
  const news=['Top team: '+best[1]+'.',...(eventOn()?['It is '+eventOf(weekNow()).name+'. '+eventOf(weekNow()).rule]:[]),...S.scan.slice(0,2).map(x=>AWAY[x.i])];if(news.length<3)news.push(pick(QUIET));
  const [step,label,act]=nextStep();
- if(!show(`<h2>Welcome back</h2><p>You were away for ${ago(sec)}. Your staff collected</p><div id="haul" aria-label="${fmt(n)} votes">0 votes</div>${sec>AWAY_CAP?'<p class="mute">Staff work a full day without you, then wait for orders.</p>':''}<ul class="recap">${news.map(x=>`<li>${x}</li>`).join('')}</ul><p class="follow"><b>Next:</b> ${step}</p><div class="btns"><button class="go" id="yes">${label}</button>${label==='Back to the campaign'?'':'<button class="alt" id="no">Just look around</button>'}</div>`))return toast(plain);
+ const ready=STAFF.filter((s,i)=>S.staff[i]&&staffMax(i)>=nextDouble(S.staff[i])-S.staff[i]).map(s=>s[0]);
+ const upgrades=STAFF.filter((s,i)=>S.staff[i]>=trainingGoal(S.training[i])&&S.votes>=trainingCost(i)).length;
+ if(ready.length)news.unshift('Free double within budget: '+ready.slice(0,3).join(', ')+'.');
+ if(upgrades)news.push('Training options within budget: '+upgrades+'.');
+ if(!show(`<div class="mast">The Daily Ballot</div><h2>Welcome back</h2><p>You were away for ${ago(sec)}. Your staff collected</p><div id="haul" aria-label="${fmt(n)} votes">0 votes</div>${sec>AWAY_CAP?'<p class="mute">Staff work a full day without you, then wait for orders.</p>':''}<ul class="recap">${news.map(x=>`<li>${x}</li>`).join('')}</ul><p class="follow"><b>Next:</b> ${step}</p><div class="btns"><button class="go" id="yes">${label}</button>${label==='Back to the campaign'?'':'<button class="alt" id="no">Just look around</button>'}</div>`))return toast(plain);
  $('yes').onclick=()=>{dlg.close();act()};if($('no'))$('no').onclick=()=>dlg.close();
  const el=$('haul'),t0=performance.now(),quick=matchMedia('(prefers-reduced-motion: reduce)').matches;
  (function count(t){const q=quick?1:Math.min(1,Math.max(0,(t-t0)/1600));if(!el.isConnected)return;set(el,fmt(n*(1-(1-q)**3))+' votes');if(q<1)requestAnimationFrame(count);else beep(880,.3)})(t0);
