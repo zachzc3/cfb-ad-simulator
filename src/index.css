@@ -1972,3 +1972,94 @@ button {
   }
 }
 
+
+/* Only phones need the date here */
+.phone-clock {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .phone-clock {
+    display: inline;
+  }
+}
+
+/* Inbox history */
+.inbox-card-body {
+  white-space: pre-line;
+}
+
+.inbox-earlier {
+  margin-top: 16px;
+}
+
+.inbox-earlier details {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.inbox-earlier summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.inbox-earlier-subject {
+  flex: 1;
+  min-width: 0;
+}
+
+.inbox-earlier summary .inbox-date {
+  white-space: nowrap;
+}
+
+.inbox-earlier details[open] summary {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  /* The calendar at the top shows the date instead, which leaves room for the buttons */
+  .clock-pill {
+    display: none;
+  }
+
+  .topbar-controls .btn-primary > svg {
+    display: none;
+  }
+
+  .topbar-controls button {
+    padding-inline: 12px;
+  }
+
+  .feedback-banner {
+    position: relative;
+    padding-right: 44px;
+  }
+
+  .feedback-close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+  }
+
+  .phase-stepper {
+    justify-content: space-between;
+  }
+
+  .phase-step:not(.active) > .phase-label {
+    display: none;
+  }
+
+  .phase-step:not(.active) {
+    padding: 3px 4px;
+  }
+}
+
+@media (min-width: 385px) and (max-width: 760px) {
+  .topbar-controls .fast-forward-btn .btn-text {
+    display: inline;
+  }
+}

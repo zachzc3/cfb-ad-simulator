@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState, type CSSProperties } from 'react';
+import { useEffect, useReducer, useRef, useState, type CSSProperties } from 'react';
 import { BoostersView } from './components/BoostersView';
 import { CareersView } from './components/CareersView';
 import { CoachingView } from './components/CoachingView';
@@ -31,7 +31,7 @@ import {
   formatCurrency,
   hireHeadCoach,
   isPendingDecision,
-  markMessageRead,
+  markNewsRead,
   resolveInboxChoice,
   upgradeFacility,
 } from './engine/state';
@@ -56,6 +56,10 @@ import {
 } from './engine/storage';
 import type { GameState, OfficeTab } from './types/game';
 
+/** News counts as read once the player moves on from the inbox. */
+const seenInbox = (state: GameState): GameState =>
+  state.activeTab === 'inbox' ? markNewsRead(state) : state;
+
 export function App() {
   const [slot, setSlot] = useState<SlotId>(loadActiveSlot);
   const [state, setState] = useState<GameState>(() => loadGame(slot) ?? createInitialGameState());
@@ -65,11 +69,18 @@ export function App() {
   /** The empty slot a new career will go in, while its school is being chosen. */
   const [newCareerSlot, setNewCareerSlot] = useState<SlotId | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
   const [notice, setNotice] = useState<FeedbackNotice | null>(null);
 
   useEffect(() => {
     saveGame(state, slot);
   }, [state, slot]);
+
+  // A new page or a new week starts at the top
+  const { year, phase, week } = state.clock;
+  useEffect(() => {
+    mainRef.current?.scrollTo(0, 0);
+  }, [state.activeTab, year, phase, week]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -82,20 +93,21 @@ export function App() {
 
   const handleSelectTab = (tab: OfficeTab) => {
     setMenuOpen(false);
-    setState((prev) => ({ ...prev, activeTab: tab }));
+    setNotice(null);
+    setState((prev) => ({ ...seenInbox(prev), activeTab: tab }));
   };
 
   const handleAdvanceWeek = () => {
     setState((prev) => {
-      const next = advanceWeek(prev);
-      if (next !== prev) setNotice(summarizeAdvance(prev, next, 1));
+      const next = advanceWeek(seenInbox(prev));
+      if (next.clock !== prev.clock) setNotice(summarizeAdvance(prev, next, 1));
       return next;
     });
   };
 
   const handleFastForward = () => {
     setState((prev) => {
-      const { state: next, steps } = advanceToNextEvent(prev);
+      const { state: next, steps } = advanceToNextEvent(seenInbox(prev));
       if (steps > 0) setNotice(summarizeAdvance(prev, next, steps));
       return next;
     });
@@ -103,10 +115,6 @@ export function App() {
 
   const handleResolveChoice = (messageId: string, choiceId: string) => {
     setState((prev) => resolveInboxChoice(prev, messageId, choiceId));
-  };
-
-  const handleMarkRead = (messageId: string) => {
-    setState((prev) => markMessageRead(prev, messageId));
   };
 
   const handleExtendCoach = () => {
@@ -305,12 +313,13 @@ export function App() {
         menuOpen={menuOpen}
         onToggleMenu={() => setMenuOpen((open) => !open)}
       />
-      <main className="main-content">
+      <main className="main-content" ref={mainRef}>
         <PhaseStepper clock={state.clock} />
 
         {notice && (
           <FeedbackBanner
             notice={notice}
+            activeTab={state.activeTab}
             onNavigate={handleSelectTab}
             onDismiss={() => setNotice(null)}
           />
@@ -330,10 +339,10 @@ export function App() {
         )}
         {state.activeTab === 'inbox' && (
           <InboxView
+            key={`${slot}-${state.clock.year}-${state.clock.phase}-${state.clock.week}`}
             inbox={state.inbox}
             cashOnHand={state.school.financials.cashOnHand}
             onResolveChoice={handleResolveChoice}
-            onMarkRead={handleMarkRead}
           />
         )}
         {state.activeTab === 'schedule' && <ScheduleView state={state} />}

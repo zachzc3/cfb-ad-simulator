@@ -43,12 +43,12 @@ export function TopBar({
         : 'Advance Week';
 
   const showFastForward = clock.phase !== 'postseason';
-  const fastForwardLabel = clock.phase === 'regular-season' ? 'Sim 4 Wks' : 'Next Phase';
+  const fastForwardLabel = clock.phase === 'regular-season' ? 'Next Decision' : 'Next Phase';
   const fastForwardTitle =
     expiringCount > 0
       ? 'Answer expiring inbox decisions first'
       : clock.phase === 'regular-season'
-        ? 'Sim up to 4 weeks, pausing for new/expiring decisions or rivalry week'
+        ? 'Play until the next new or expiring decision, or rivalry week'
         : 'Advance to the next phase, pausing for any new or expiring decision';
 
   return (
@@ -86,8 +86,7 @@ export function TopBar({
       <div className="topbar-controls">
         <div className="clock-pill">
           <strong>{clock.year}</strong>
-          <span>{formatPhase(clock.phase)}</span>
-          <span>&middot;</span>
+          <span className="clock-phase">{formatPhase(clock.phase)} &middot;</span>
           <span>Week {clock.week}</span>
         </div>
 

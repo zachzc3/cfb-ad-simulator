@@ -127,7 +127,7 @@ describe('awards', () => {
     const [season] = state.history;
     expect(season.awards!.some(({ kind }) => kind === 'mvp')).toBe(true);
     for (const { name } of season.awards!) {
-      expect(findMessage(state, 'awards-')!.body).toContain(name);
+      expect(findMessage(state, 'season-recap-')!.body).toContain(name);
     }
     const scoreWith = (awards: typeof season.awards) =>
       reviewLegacy({ ...state, history: [{ ...season, awards }] }).score;

@@ -25,7 +25,15 @@ export function PhaseStepper({ clock }: { clock: GameClock }) {
             aria-current={idx === currentIdx ? 'step' : undefined}
           >
             <span className="phase-dot" />
-            <span>{SHORT_PHASE_LABELS[phase]}</span>
+            <span className="phase-label">
+              {SHORT_PHASE_LABELS[phase]}
+              {idx === currentIdx && (
+                <span className="phone-clock">
+                  {' '}
+                  {clock.year}, Wk {clock.week}
+                </span>
+              )}
+            </span>
           </div>
         );
       })}
