@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ballot Box Clicker</title>
-<meta name="claude:search" content="A political clicker and idle game. Click an illustrated ballot box to collect votes, hire campaign staff, win timed election nights, survive scandals and climb from student council to Leader of Earth, then restart in other worlds such as the UK, France, India, Brazil, Japan, ancient Rome and Mars. Bright campaign-poster look with a scene that changes as you rise. Similar to Cookie Clicker, an incremental or tycoon game with prestige.">
+<meta name="claude:search" content="A political clicker and idle game. Click an illustrated ballot box to collect votes, hire campaign staff, win timed election nights full of surprises, survive scandals that turn up as characters in the scene, and climb from student council to Leader of Earth, then restart in other worlds such as the UK, France, India, Brazil, Japan, ancient Rome and Mars. Bright campaign-poster look with a scene that changes as you rise. Similar to Cookie Clicker, an incremental or tycoon game with prestige.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
 <style>
@@ -101,6 +101,8 @@ ol.rungs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column-r
 textarea{width:100%;font:16px/1.3 monospace;height:72px;border:2px solid var(--line);border-radius:8px;padding:8px;margin-top:10px}
 #news{position:absolute;z-index:2;left:12px;right:12px;bottom:12px;background:#ffe08a;color:var(--ink);border-radius:12px;padding:14px;box-shadow:0 6px 24px #14183a40;display:grid;gap:10px}
 #news .btns{margin:0}#news button{flex:1 1 130px;background:var(--ink);color:#fff;border-radius:8px;min-height:46px;padding:8px 10px;font-weight:700;font-size:15px}
+#news.hot{background:#d92b2b;color:#fff}#news.hot #ntap{min-height:64px;font-size:19px;font-weight:900;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.prop.act{animation:hop .35s ease-in-out infinite alternate}@keyframes hop{from{transform:translateY(0) rotate(-5deg)}to{transform:translateY(-26px) rotate(5deg)}}
 #toast{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:10px;font-weight:700;z-index:9;max-width:94%;width:max-content;text-align:center;border:2px solid #fff;pointer-events:none}
 dialog{border:0;border-radius:16px;padding:22px;width:min(560px,calc(100vw - 24px));max-height:calc(100% - 24px);color:var(--ink);background:#fff}
 dialog::backdrop{background:#14183ab8}
@@ -365,7 +367,22 @@ const SCANDALS=[
  ['Parkinggate','You parked across four spaces.','Four drivers have formed a support group.','The support group has formed a party.'],
  ['The diary','Your cousin wrote your diary for you.','Your cousin would like royalties.','Your cousin has written the sequel.'],
  ['Two good dogs','You told two different dogs they were the best dog.','Both dogs have been interviewed.','The dogs have released a joint statement.']];
-const ACH=[['s1','It was the intern','Clear 5 scandals',s=>s.cleared>=5],['s3','Any publicity','Win an election with 3 scandals',s=>s.teflon>=1],['c1','First ballot','Cast one vote by hand',s=>s.clicks>=1],['c500','Sore finger','Click 500 times',s=>s.clicks>=500],['c5k','Iron wrist','Click 5,000 times',s=>s.clicks>=5000],['v1','A whole person','Collect one full vote',s=>s.life>=1],['v1m','Landslide','Collect 1 million votes',s=>s.life>=1e6],['v8b','Everyone alive','Collect 8 billion votes',s=>s.life>=8e9],['v1q','Who is voting?','Collect 1 quadrillion votes',s=>s.life>=1e15],['r1','Sworn in','Win your first office',s=>s.wins>=1],['r25','Career politician','Win 25 offices',s=>s.wins>=25],['l1','Concession speech','Lose an election',s=>s.losses>=1],['g10','Gold rush','Catch 10 golden ballots',s=>s.golds>=10],['s100','Full office','Employ 100 staff',s=>s.staff.reduce((a,b)=>a+b)>=100],['n10','Spin doctor','Answer 10 news stories',s=>s.news>=10],['e1','Pale blue dot','Lead the Earth',s=>s.done>=1],['e3','World traveller','Finish in 3 different worlds',s=>Object.keys(s.fin).length>=3],['e5','Everything, everywhere','Finish in 5 different worlds',s=>Object.keys(s.fin).length>=5],['e8','Frequent flyer','Finish in all 8 worlds',s=>Object.keys(s.fin).length>=8]];
+// Election-night surprises: [headline, button, what happens if you miss it]. NIGHT matches SCANDALS by index.
+const NIGHT=[
+ ['The brownie is handing out free samples for your rival!','Eat the evidence','The samples were delicious.'],
+ ['Someone is playing the karaoke tape at the polling place!','Pull the plug','Voters asked for an encore, by your rival.'],
+ ['The goose is chasing your voters down the street!','Shoo the goose','The goose held the door all night.'],
+ ['The librarian is reading your fines out loud!','Pay the fine','It took an hour to read them all.'],
+ ['The haircut is up on the big screen!','Find a hat','It was shown from the second angle too.'],
+ ['Your car is blocking four polling place spaces!','Move the car','Voters gave up and went home.'],
+ ['Your cousin is reading your diary to the queue!','Grab the diary','They got as far as chapter nine.'],
+ ['Both dogs are giving exit interviews!','Throw a stick','They both said "woof". It was damning.']];
+const LUCK=[
+ ['It is pouring with rain on your voters!','Hand out umbrellas','Your voters stayed dry, at home.'],
+ ['The lights have gone out at the polling place!','Hold up a torch','Everyone voted for the other box in the dark.'],
+ ['A marching band is blocking the entrance!','Conduct them away','Nobody could get past the tubas.'],
+ ['The polling place has run out of pencils!','Sharpen pencils','Your rival brought pens.']];
+const ACH=[['h5','Crisis manager','Handle 10 election-night surprises',s=>s.handled>=10],['s1','It was the intern','Clear 5 scandals',s=>s.cleared>=5],['s3','Any publicity','Win an election with 3 scandals',s=>s.teflon>=1],['c1','First ballot','Cast one vote by hand',s=>s.clicks>=1],['c500','Sore finger','Click 500 times',s=>s.clicks>=500],['c5k','Iron wrist','Click 5,000 times',s=>s.clicks>=5000],['v1','A whole person','Collect one full vote',s=>s.life>=1],['v1m','Landslide','Collect 1 million votes',s=>s.life>=1e6],['v8b','Everyone alive','Collect 8 billion votes',s=>s.life>=8e9],['v1q','Who is voting?','Collect 1 quadrillion votes',s=>s.life>=1e15],['r1','Sworn in','Win your first office',s=>s.wins>=1],['r25','Career politician','Win 25 offices',s=>s.wins>=25],['l1','Concession speech','Lose an election',s=>s.losses>=1],['g10','Gold rush','Catch 10 golden ballots',s=>s.golds>=10],['s100','Full office','Employ 100 staff',s=>s.staff.reduce((a,b)=>a+b)>=100],['n10','Spin doctor','Answer 10 news stories',s=>s.news>=10],['e1','Pale blue dot','Lead the Earth',s=>s.done>=1],['e3','World traveller','Finish in 3 different worlds',s=>Object.keys(s.fin).length>=3],['e5','Everything, everywhere','Finish in 5 different worlds',s=>Object.keys(s.fin).length>=5],['e8','Frequent flyer','Finish in all 8 worlds',s=>Object.keys(s.fin).length>=8]];
 
 /* ---------- Rules (no page access in this part) ---------- */
 const careers=()=>({style:0,cash:0,trust:50,heat:0,duty:0,goals:0,taps:0,blemish:false,defeats:0,began:0,donor:false,headline:'Campaign opens • Volunteers wanted',});
@@ -571,7 +588,7 @@ function scheduleNews(){
 }
 
 const paired=i=>S.staff[i]>=25&&S.staff[i^1]>=25;
-const fresh=()=>({field:{},legacy:{},...careers(),partyName:'',motto:'',heirName:'',candidate:'Rookie',face:0,medals:0,ver:1,votes:0,term:0,life:0,clicks:0,staff:STAFF.map(()=>0),training:STAFF.map(()=>0),up:{hand:0,speech:0,gotv:0},world:'usa',rung:0,path:{},prom:{},pending:null,scan:[],cut:0,cleared:0,teflon:0,race:null,buffs:[],gold:null,goldIn:45,newsIn:70,story:null,lp:0,lpAll:0,perk:{},done:0,fin:{},wins:0,losses:0,golds:0,news:0,ach:{},auto:0,time:0,last:Date.now(),amt:1,sound:false});
+const fresh=()=>({field:{},legacy:{},...careers(),partyName:'',motto:'',heirName:'',candidate:'Rookie',face:0,medals:0,ver:1,votes:0,term:0,life:0,clicks:0,staff:STAFF.map(()=>0),training:STAFF.map(()=>0),up:{hand:0,speech:0,gotv:0},world:'usa',rung:0,path:{},prom:{},pending:null,scan:[],cut:0,cleared:0,teflon:0,handled:0,race:null,buffs:[],gold:null,goldIn:45,newsIn:70,story:null,lp:0,lpAll:0,perk:{},done:0,fin:{},wins:0,losses:0,golds:0,news:0,ach:{},auto:0,time:0,last:Date.now(),amt:1,sound:false});
 let S=fresh();
 const W=()=>WORLDS[S.world],pr=k=>S.prom[k]||0,pk=k=>S.perk[k]||0;
 let on=()=>{}; // page hook: on(event, data)
@@ -655,7 +672,25 @@ const duration=()=>Math.max(5,raceLen()+4*member(4)+3*manager(5)-(foe()===1?3:0)
 function file(){
  const o=rungs()[S.rung],c=officeCost(S.rung);
  if(!o||o.fork||S.race||S.pending||S.votes<c)return false;
- S.votes-=c;S.race={t:0,dur:duration(),you:0,them:rivalTotal(S.rung),cost:c};return true;
+ S.votes-=c;S.race={t:0,dur:duration(),you:0,them:rivalTotal(S.rung),cost:c,ev:planNight(),hit:null};return true;
+}
+// A surprise holds the result until it is handled (tap it away) or missed (the rival surges 12% per level).
+const SURGE=.12,HIT_TIME=6;
+function planNight(){
+ if(S.scan.length)return[...S.scan].sort(()=>Math.random()-.5).slice(0,2).map((x,j)=>({at:[.3,.65][j],s:x.i,h:x.h}));
+ return S.rung>=1&&Math.random()<.5?[{at:.4,g:Math.floor(Math.random()*LUCK.length),h:1}]:[];
+}
+const worstNight=()=>1+SURGE*(S.scan.length?S.scan.map(x=>x.h).sort((a,b)=>b-a).slice(0,2).reduce((a,b)=>a+b):S.rung>=1?1:0);
+const nightText=e=>e.s!==undefined?NIGHT[e.s]:LUCK[e.g];
+function tapNight(){
+ const r=S.race;if(!r||!r.hit)return false;
+ if(--r.hit.n>0)return true;
+ const e=r.hit;r.hit=null;S.handled++;gain(r.them*.08);on('handled',e);return true;
+}
+function night(r,dt){ // returns true while a surprise is on
+ if(r.hit){if((r.hit.t-=dt)>0)return true;const e=r.hit;r.hit=null;r.them*=1+SURGE*e.h;on('missed',e)}
+ if(r.ev.length&&Math.max(r.t/r.dur,r.you/r.them)>=r.ev[0].at){const e=r.ev.shift();r.hit={...e,t:HIT_TIME,n:3+2*e.h};on('surprise',r.hit)}
+ return !!r.hit;
 }
 const rivalNow=r=>{if(r.second)return r.them;const p=Math.min(1,r.t/r.dur);return r.them*Math.min(1,foe()===0?.2+.8*p:p*.75+.25*p*p)};
 function endRace(won){
@@ -722,7 +757,7 @@ function tick(dt){
  S.time+=dt;gain(vps()*dt);
  S.auto+=M.auto*dt;while(S.auto>=1){S.auto--;click(false)}
  if(S.buffs.length){S.buffs.forEach(b=>b.t-=dt);S.buffs=S.buffs.filter(b=>b.t>0)}
- if(S.race){S.race.t+=dt;if(S.race.you>=S.race.them)endRace(true);else if(S.race.t>=S.race.dur){
+ if(S.race){S.race.t+=dt;if(night(S.race,dt));else if(S.race.you>=S.race.them)endRace(true);else if(S.race.t>=S.race.dur){
   if(W().runoff&&!S.race.second&&S.race.you>=S.race.them/2){S.race.second=true;S.race.t=0;S.race.dur=W().runoff;on('runoff')}
   else if(!S.race.recount&&S.race.you>=.95*S.race.them){
     Object.assign(S.race,{recount:true,t:0,dur:4,second:true});on('recount')
@@ -806,11 +841,25 @@ const MARK={ // each stands on y=560, centred on x=300
  pods:c=>P('M20 560q0 -120 104 -120t104 120z',c.roof)+P('M372 560q0 -130 110 -130t110 130z',c.roof)+P('M470 432q122 0 122 128h-60q0 -90 -62 -128z','#14183a','opacity=".18"')+P('M150 560q0 -210 150 -210t150 210z',c.roof)+P('M330 352q120 20 120 208h-70q0 -130 -50 -208z','#14183a','opacity=".18"')+P('M176 548q0 -160 110 -172q-56 60 -60 172z','#fff','opacity=".45"')+rep(5,i=>R(212+i*36,500-[20,60,90,50,10][i],26,60+[20,60,90,50,10][i],c.wall)+R(228+i*36,500-[20,60,90,50,10][i],10,60+[20,60,90,50,10][i],c.shade))+R(10,548,580,14,c.wall),
  rocket:c=>MARK.pods(c)+P('M246 540V320q0 -110 54 -170q54 60 54 170v220z',c.wall)+P('M300 150q54 60 54 170v220h-34V300q0 -90 -20 -150z',c.shade)+P('M246 450l-46 70v40h46zM354 450l46 70v40h-46z',c.acc)+C(296,300,24,c.roof,'stroke="#14183a" stroke-width="5"')+P('M270 222q14 -44 30 -72q16 28 30 72z',c.acc)+R(262,538,76,22,'#14183a')
 };
+// Scandals as characters: feet at 0,0, about 100 tall.
+const K='stroke="#14183a" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"',LN=d=>P(d,'none',K),EY=(x,y)=>C(x,y,6,'#fff',K.replace('4"','2.5"'))+C(x+1,y,2.6,'#14183a');
+const PROP=[
+ ()=>LN('M-14 -20V-2h-8M14 -20V-2h8M-34 -48l-14 12M34 -48l14 12')+P('M-34 -84h36q-2 12 10 12q0 12 14 10q0 10 8 12v32h-68z','#6b3d22',K)+P('M-34 -84h36q0 6 3 9h-39z','#8d5733')+C(-22,-30,4,'#d9a46c')+C(20,-28,4,'#d9a46c')+EY(-14,-56)+EY(4,-54)+LN('M-14 -40q9 8 18 0'),
+ ()=>LN('M-8 -12V-2h-8M8 -12V-2h8')+P('M-14 -60h28l-6 50h-16z','#3a3f63',K)+C(0,-76,26,'#c3cadb',K)+P('M-25 -72h50M-22 -86h44M-8 -101v50M8 -101v50','none','stroke="#8d96b5" stroke-width="2"')+EY(-9,-78)+EY(9,-78)+P('M-8 -66q8 14 16 0z','#d92b2b',K)+LN('M36 -92v-26l14 -5v24')+C(32,-91,5,'#14183a')+C(46,-98,5,'#14183a'),
+ ()=>LN('M-8 -16V-2h-10M8 -16V-2h-10')+R(33,-112,5,78,'#5b4632')+R(8,-142,56,34,'#fff',K)+P('M16 -132h40M16 -123h40M16 -115h24','none','stroke="#14183a" stroke-width="3"')+P('M-46 -48q20 6 34 -4q2 -34 0 -48q0 -18 16 -18q16 0 16 18q-2 22 4 38q18 10 12 30q-6 20 -34 20q-40 0 -48 -36z','#fff',K)+P('M-26 -36q20 14 40 -4q2 18 -18 20q-16 0 -22 -16z','#d5dbe8',K)+P('M18 -106l24 7 -23 7z','#ff9a1f',K)+C(8,-104,3.5,'#14183a')+LN('M0 -114l13 4'),
+ ()=>LN('M-12 -14V-2h-8M12 -14V-2h8M-30 -50l-14 -12M30 -50l14 -12')+P('M-30 -98h54q6 0 6 6v78h-60z','#2f6f8f',K)+P('M-30 -22h60v8h-60z','#fff',K)+EY(-10,-74)+EY(10,-74)+LN('M-8 -54q8 -8 16 0')+`<g transform="rotate(-12 0 -36)">${R(-24,-45,48,16,'#fff','stroke="#d92b2b" stroke-width="3"')}<text x="0" y="-33" text-anchor="middle" font-size="11" font-weight="900" fill="#d92b2b" font-family="Archivo,Arial">OVERDUE</text></g>`,
+ ()=>LN('M-22 -10l-8 8M22 -10l8 8')+R(-34,-106,68,96,'#d9a520',K)+R(-25,-97,50,78,'#bfe3ee',K)+P('M-20 -19q0 -18 20 -18t20 18z','#d92b2b',K)+C(0,-52,15,'#e8b48a',K)+P('M-25 -44q-6 -22 6 -26q-10 -16 6 -18q4 -12 14 -6q12 -6 14 6q14 4 6 18q10 6 4 26q-8 -4 -10 -18q-14 -6 -28 0q-4 14 -12 18z','#7a3f1c',K)+C(-5,-52,2.5,'#14183a')+C(6,-52,2.5,'#14183a')+LN('M-5 -44q5 4 11 0'),
+ ()=>P('M-60 0l12 -22M-20 0l6 -22M22 0l-2 -22M60 0l-10 -22','none','stroke="#fff" stroke-width="5"')+P('M-52 -18v-22q2 -12 20 -13l14 -23h34l18 24q18 2 18 14v20z','#ffb400',K)+P('M-22 -53l9 -16h11v16zM6 -53v-16h9l11 16z','#d5f0fa',K)+C(-28,-16,12,'#14183a')+C(-28,-16,5,'#c3cadb')+C(28,-16,12,'#14183a')+C(28,-16,5,'#c3cadb')+C(47,-36,4,'#fff')+R(-6,-92,24,16,'#fff',K)+P('M-1 -84h14','none','stroke="#d92b2b" stroke-width="4"'),
+ ()=>LN('M-12 -12V-2h-8M12 -12V-2h8M-28 -46l-16 10M28 -46l16 10')+P('M-28 -94h50q6 0 6 6v76h-56z','#f07aa6',K)+P('M-28 -94h10v82h-10z','#c9507f',K)+P('M4 -28q-20 -14 -12 -24q8 -6 12 4q6 -10 13 -4q7 10 -13 24z','#fff',K)+EY(-4,-74)+EY(12,-74)+R(20,-58,15,14,'#ffd84a',K)+LN('M23 -58v-6q5 -6 9 0v6'),
+ ()=>[[-26,'#c98a3a','#8d5a26'],[24,'#f3eee6','#8b8fa6']].map(([x,a,b],i)=>`<g transform="translate(${x} 0)${i?' scale(-1 1)':''}">`+P('M-18 -4q-4 -40 16 -44q18 4 16 44z',a,K)+LN('M-18 -12q-14 -4 -12 -18')+C(0,-60,18,a,K)+P('M-16 -70q-12 4 -8 26q8 2 10 -12zM16 -70q12 4 8 26q-8 2 -10 -12z',b,K)+C(-6,-63,2.6,'#14183a')+C(6,-63,2.6,'#14183a')+P('M-5 -56h10l-5 6z','#14183a')+P('M-3 -48h7v8q-4 4 -7 0z','#f07a8f')+'</g>').join('')
+];
+const STAR=P(Array.from({length:24},(_,i)=>{const a=i*Math.PI/12,q=i%2?62:88;return(i?'L':'M')+(Math.sin(a)*q).toFixed(1)+' '+(-58-Math.cos(a)*q).toFixed(1)}).join('')+'z','#ffd84a','opacity=".8"');
+const props=()=>S.rung>=rungs().length?'':S.scan.map((x,j)=>[x,[[114,772],[486,772],[478,655]][j]]).sort((a,b)=>a[1][1]-b[1][1]).map(([x,[X,Y]])=>`<g transform="translate(${X} ${Y}) scale(${[.7,.85,1][x.h-1]})">${x.h===3?STAR:''}<ellipse cx="4" cy="0" rx="48" ry="8" fill="#14183a" opacity=".3"/><g class="prop" data-s="${x.i}">${PROP[x.i]()}</g></g>`).join('');
 const SKIN=['#f2c9a1','#8d5a3b','#d79b6c','#5d3a28','#e8b48a'];
 const rnd=i=>{const x=Math.sin(i*127.1+3.7)*43758.5;return x-Math.floor(x)};
 let sceneKey='';
 function scene(){
- const n=S.staff.reduce((a,b)=>a+b),crowd=Math.min(34,Math.ceil(Math.sqrt(n)*2.2)),tier=S.rung<4?0:S.rung<8?1:2,space=S.rung>=11,key=[S.world,tier,space,crowd].join();
+ const n=S.staff.reduce((a,b)=>a+b),crowd=Math.min(34,Math.ceil(Math.sqrt(n)*2.2)),tier=S.rung<4?0:S.rung<8?1:2,space=S.rung>=11,key=[S.world,tier,space,crowd,JSON.stringify(S.scan)].join();
  if(key===sceneKey)return;sceneKey=key;
  const c=W().c,night=space?['#0d1240','#5a3f86']:c.sky;
  for(const[k,v]of[['hud',c.hud],['acc',c.acc],['onacc',c.on],['tint',c.tint]])document.documentElement.style.setProperty('--'+k,v);
@@ -822,6 +871,7 @@ function scene(){
  ppl.sort((a,b)=>a.y-b.y);
  const shirt=[c.hud,c.acc,'#fff','#ffb400',c.roof];
  h+=ppl.map(({x,y,i})=>{const s=.8+(y-600)/260,sh=shirt[i%5],sk=SKIN[i%SKIN.length];return`<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="4" cy="40" rx="20" ry="5" fill="#14183a" opacity=".3"/>`+(i%7<2?R(15,-62,4,70,'#5b4632')+R(-6,-84,46,30,'#fff','stroke="#14183a" stroke-width="3"')+P('M7 -70l7 8 14 -15','none',`stroke="${c.acc}" stroke-width="5"`):'')+P('M-15 40V10q0 -14 15 -14t15 14v30z',sh)+P('M5 -3q10 2 10 13v30H5z','#14183a','opacity=".22"')+C(0,-15,12,sk)+P('M-12 -16a12 12 0 0 1 24 0q-12 -8 -24 0z',['#2a1c16','#6b3f1d','#14183a','#c98a3a'][i%4])+'</g>'}).join('');
+ h+=props();
  $('art').innerHTML=h;
 }
 
@@ -925,8 +975,8 @@ function paintRun(){
   const c=officeCost(S.rung),b=$('fbtn');$('fbar').style.width=Math.min(100,S.votes/c*100)+'%';
   set($('fneed'),fmt(Math.min(S.votes,c))+' of '+fmt(c)+' votes to get on the ballot');
   b.disabled=S.votes<c||!!S.race;set(b,S.race?'Election under way':S.votes<c?'Not enough votes yet':'Start election night');
-  const p=vps()*(1+.2*manager(3))*duration()/rivalTotal(S.rung)*100;
-  set($('fodds'),`Then collect ${fmt(rivalTotal(S.rung))} more in ${duration()} seconds to win. `+(p>=100?'Your staff can win this without you.':`Your staff will bring in about ${Math.floor(p)}%. The rest is up to your clicks, which count ${foe()===4?'double.':'triple.'}`)+' Lose and you get half your votes back.');
+  const p=vps()*(1+.2*manager(3))*duration()/rivalTotal(S.rung)*100,wn=worstNight();
+  set($('fodds'),`Then collect ${fmt(rivalTotal(S.rung))} more in ${duration()} seconds to win. `+(p>=100*wn?'Your staff can win this without you.':p>=100?'Your staff can win this if nothing goes wrong on the night.':`Your staff will bring in about ${Math.floor(p)}%. The rest is up to your clicks, which count ${foe()===4?'double.':'triple.'}`)+(S.scan.length?' Your scandals will turn up on the night.':'')+' Lose and you get half your votes back.');
  }
 }
 $('run').onclick=e=>{
@@ -969,7 +1019,7 @@ function paintRec(){
 $('rec').onclick=e=>{
  const d=e.target.closest('button')?.dataset.do;if(!d)return;
  if(d==='sound'){S.sound=!S.sound;beep(600,.1)}
- if(d==='copy'){save();const c=btoa(JSON.stringify(S));$('code').value=c;$('code').select();(navigator.clipboard?.writeText(c)||Promise.reject()).then(()=>toast('Save code copied'),()=>toast('Select the code in the box and copy it'))}
+ if(d==='copy'){save();const c=btoa(JSON.stringify(S).replace(/[^\x00-\x7f]/g,x=>'\\u'+x.charCodeAt(0).toString(16).padStart(4,'0')));$('code').value=c;$('code').select();(navigator.clipboard?.writeText(c)||Promise.reject()).then(()=>toast('Save code copied'),()=>toast('Select the code in the box and copy it'))}
  if(d==='load'){let o;try{o=JSON.parse(atob($('code').value.trim()))}catch{}
   if(!o||o.ver!==1)toast('That save code does not work. Check you copied all of it.');
   else ask('Load this save?','It replaces the game in this browser.','Load it',()=>{if(restore(o)){sceneKey=runKey=worldKey=recKey='';save();paint();pend();toast('Save loaded')}else toast('That save code does not work.')})}
@@ -990,6 +1040,9 @@ function pend(){ // a won election always owes the player a promise
  dlg.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{promise(b.dataset.k);dlg.close();save();paint()});
 }
 on=(ev,d)=>{
+ if(ev==='surprise')beep(240,.35,'sawtooth');
+ if(ev==='handled'){toast('Handled! Voters are impressed.');beep(900,.2)}
+ if(ev==='missed'){toast(nightText(d)[2]+' Your rival surges '+Math.round(SURGE*d.h*100)+'%.');beep(150,.4,'sawtooth')}
  if(ev==='scandal'){toast('Scandal! '+SCANDALS[d.i][1]);beep(200,.3,'sawtooth')}
  if(ev==='runoff'){toast('No majority yet. It goes to a runoff!');beep(620,.3)}
  if(ev==='ach')toast('Achievement: '+d[1]);
@@ -1003,10 +1056,19 @@ on=(ev,d)=>{
 /* News */
 let newsKey=null;
 function paintNews(){
- const i=S.story?S.story.i:null;if(i===newsKey)return;newsKey=i;$('news').hidden=i===null;body.classList.toggle('news',i!==null);
+ const e=S.race&&S.race.hit;
+ if(e){
+  const k='n'+e.s+'-'+e.g,n=nightText(e);
+  if(k!==newsKey){newsKey=k;$('news').hidden=false;$('news').className='hot';body.classList.add('news');$('news').innerHTML=`<h3>${n[0]}</h3><div class="bar"><i id="nbar"></i></div><div class="btns"><button id="ntap"></button></div>`}
+  set($('ntap'),`${n[1]}! Tap ${e.n} more`);$('nbar').style.width=e.t/HIT_TIME*100+'%';return;
+ }
+ const i=S.story?S.story.i:null;if(i===newsKey)return;$('news').className='';newsKey=i;$('news').hidden=i===null;body.classList.toggle('news',i!==null);
  if(i!==null){const n=NEWS[i];$('news').innerHTML=`<h3>${n[0]}</h3>${n[3]!==undefined?'<small>'+blocs[n[3]]+' support · +2 risky / +5 safe</small>':''}<div class="btns"><button data-r="1">${n[1][0]} (${Math.round(n[1][1]*100)}% chance)</button><button data-r="0">${n[2][0]} (safe)</button></div>`}
 }
-$('news').onclick=e=>{const b=e.target.closest('button');if(b&&S.story){toast(answer(b.dataset.r==='1'));paint()}};
+$('news').onclick=e=>{const b=e.target.closest('button');if(b&&b.id==='ntap'){if(e.detail===0)tap();return}if(b&&S.story){toast(answer(b.dataset.r==='1'));paint()}};
+
+const tap=()=>{if(tapNight()){beep(500,.04);paint()}};
+$('news').addEventListener('pointerdown',e=>{if(!e.button&&e.target.closest('#ntap'))tap()});
 
 /* Main paint */
 function go(t){tab=t;body.scrollTop=0;paint()}
@@ -1023,12 +1085,13 @@ function paint(){
   g.title=S.gold.risk?'50% chance of ×8 earnings, otherwise lose 5% of saved votes':'Catch the golden ballot';
   g.setAttribute('aria-label',g.title);g.style.left=S.gold.x+'%';g.style.top=S.gold.y+'%'}g.hidden=!S.gold;
  if(!!S.race!==raceOn){raceOn=!!S.race;$('race').hidden=!raceOn;if(raceOn)$('race').innerHTML='<b></b><div class="lane"><span>You</span><span></span></div><div class="bar"><i></i></div><div class="lane"><span></span><span></span></div><div class="bar them"><i></i></div>'}
- if(S.race){const r=S.race,q=$('race').children,n=rivalNow(r);set(q[0],`${r.recount?'Recount':r.second?'Runoff':'Election night'}: ${Math.ceil(r.dur-r.t)}s left. Click the box!`);set(q[1].children[1],fmt(r.you)+' of '+fmt(r.them));q[2].firstChild.style.width=Math.min(100,r.you/r.them*100)+'%';set(q[3].children[0],o.rival);set(q[3].children[1],fmt(n));q[4].firstChild.style.width=n/r.them*100+'%'}
+ if(S.race){const r=S.race,q=$('race').children,n=rivalNow(r);set(q[0],r.hit?'Breaking news! Deal with it, fast.':`${r.recount?'Recount':r.second?'Runoff':'Election night'}: ${Math.max(0,Math.ceil(r.dur-r.t))}s left. Click the box!`);set(q[1].children[1],fmt(r.you)+' of '+fmt(r.them));q[2].firstChild.style.width=Math.min(100,r.you/r.them*100)+'%';set(q[3].children[0],o.rival);set(q[3].children[1],fmt(n));q[4].firstChild.style.width=n/r.them*100+'%'}
  for(const b of $('tabs').children){b.setAttribute('aria-selected',b.dataset.tab===tab);$(b.dataset.tab).hidden=b.dataset.tab!==tab}
  $('t-run').classList.toggle('dot',!!o&&!S.race&&(!!o.fork||S.votes>=officeCost(S.rung)));
  $('t-world').classList.toggle('dot',!o||PERKS.some(p=>pk(p[0])<p[4]&&S.lp>=perkCost(p)));
  ({camp:paintCamp,run:paintRun,world:paintWorld,rec:paintRec})[tab]();
- paintNews();scene();campaign(o);
+ paintNews();scene();
+ const hs=S.race&&S.race.hit?S.race.hit.s:undefined;document.querySelectorAll('.prop').forEach(e=>e.classList.toggle('act',+e.dataset.s===hs));campaign(o);
  for(const b of $('launchpad').children)b.disabled=!!S.race||!!S.pending;
 }
 
